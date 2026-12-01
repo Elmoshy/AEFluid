@@ -11,8 +11,19 @@ android {
         applicationId = "com.elmoshy.aefluid"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
+    }
+
+    // One fixed key for every build, so a new APK installs over the old one and keeps your saved presets.
+    // Hobby-grade on purpose (password is in the repo). Move it to GitHub Secrets before any store release.
+    signingConfigs {
+        create("release") {
+            storeFile = file("aefluid.keystore")
+            storePassword = "aefluid123"
+            keyAlias = "aefluid"
+            keyPassword = "aefluid123"
+        }
     }
 
     buildTypes {
@@ -20,8 +31,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Phase 01: signed with the debug key so the release APK is installable.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

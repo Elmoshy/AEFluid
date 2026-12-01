@@ -26,12 +26,13 @@ uniform sampler2D uTexture; uniform float value;
 void main() { fragColor = value * texture(uTexture, vUv); }
 """)
 
+    // Additive splat: drawn straight into the live texture with GL_ONE/GL_ONE blending inside a small scissor box,
+    // so a splat costs a few thousand pixels instead of a full-screen copy.
     val SPLAT = frag("""
-uniform sampler2D uTarget; uniform float aspectRatio; uniform vec3 color; uniform vec2 point; uniform float radius;
+uniform float aspectRatio; uniform vec3 color; uniform vec2 point; uniform float radius;
 void main() {
     vec2 p = vUv - point; p.x *= aspectRatio;
-    vec3 splat = exp(-dot(p, p) / radius) * color;
-    fragColor = vec4(texture(uTarget, vUv).xyz + splat, 1.0);
+    fragColor = vec4(exp(-dot(p, p) / radius) * color, 0.0);
 }
 """)
 

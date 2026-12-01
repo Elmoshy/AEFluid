@@ -1,0 +1,23 @@
+AEFluid Batch 04 — Performance, UI responsiveness, raw APK build
+
+Fixes
+- Mirror / Four-way freeze: every touch sample used to redraw the whole dye + velocity texture twice (x2 or x4 with symmetry,
+  up to 64 per frame). Splats are now batched, drawn additively into a small scissor box, with no texture copies.
+- Touch input is turned into evenly spaced stamps, so event rate no longer decides the cost.
+- One simulation step per frame at most (the old catch-up loop made slow phones slower). Dye resolution 768 -> 512,
+  pressure solver 20 -> 16 iterations, and it lowers itself automatically if frames run slow.
+- Controls "not opening": the button bar hid after 4 s and only a tiny dot could bring it back. Now touching the canvas
+  brings it back. The sheet also swallows touches (no drawing through it), Back closes it, and a close/open race is fixed.
+- Color Lab / tabs no longer jump to the top or flash when you tap a chip, swatch or Symmetry option.
+- Release APK is signed with one fixed key (app/aefluid.keystore), so updates install over each other.
+- CI builds only the release APK and uploads it as a plain AEFluid.apk (upload-artifact v7, archive: false).
+
+Files (extract over the project root, allow replacement)
+- .github/workflows/build.yml
+- app/build.gradle.kts, app/aefluid.keystore
+- app/src/main/java/com/elmoshy/aefluid/MainActivity.kt
+- .../engine/FluidRenderer.kt, FluidView.kt, Shaders.kt
+- .../ui/ControlUi.kt
+- README.md
+
+Validation: code was reviewed by hand. No Gradle build and no device run were possible here.

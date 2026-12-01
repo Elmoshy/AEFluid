@@ -18,6 +18,7 @@ import com.elmoshy.aefluid.ui.ControlUi
 class MainActivity : Activity() {
     private lateinit var fluidView: FluidView
     private lateinit var store: Store
+    private lateinit var controls: ControlUi
     private val settings = FluidSettings()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,8 +35,14 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.BLACK)
             addView(fluidView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        ControlUi(this, settings, store, fluidView).attach(root)
+        controls = ControlUi(this, settings, store, fluidView)
+        controls.attach(root)
         setContentView(root)
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (!controls.handleBack()) super.onBackPressed()
     }
 
     override fun onResume() { super.onResume(); fluidView.onResume() }
