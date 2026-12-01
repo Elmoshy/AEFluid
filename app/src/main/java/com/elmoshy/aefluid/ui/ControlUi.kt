@@ -303,6 +303,13 @@ class ControlUi(
         addView(slider("Vorticity", 0f, 80f, s.curl, null, { it.toInt().toString() }) { s.curl = it })
         addView(slider("Flow force", 1000f, 12000f, s.force, null, { it.toInt().toString() }) { s.force = it })
         addView(slider("Auto flow", 0f, 1.5f, s.auto) { s.auto = it })
+        addView(section("Symmetry"))
+        addView(hRow(listOf(
+            choiceChip("Off", s.symmetry == 0) { s.symmetry = 0; showTab(2) },
+            choiceChip("Mirror", s.symmetry == 1) { s.symmetry = 1; showTab(2) },
+            choiceChip("Four-way", s.symmetry == 2) { s.symmetry = 2; showTab(2) }
+        )))
+        addView(label("Touch strokes are reflected across the selected axes", 11f, 0.4f).apply { setPadding(dp(2), dp(6), 0, 0) })
         addView(section("Look"))
         addView(slider("Color fade", 0.1f, 4f, s.dyeFade) { s.dyeFade = it })
         addView(slider("Brush size", 0.05f, 1f, s.splatSize) { s.splatSize = it })
@@ -319,6 +326,14 @@ class ControlUi(
     private fun hRow(items: List<View>): View = HorizontalScrollView(a).apply {
         isHorizontalScrollBarEnabled = false
         addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; items.forEach { addView(it) } })
+    }
+
+    private fun choiceChip(name: String, selected: Boolean, click: () -> Unit): View = label(name, 12f, if (selected) 1f else 0.65f).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(18), dp(11), dp(18), dp(11))
+        background = shape(argb(if (selected) "#40FFFFFF" else "#18FFFFFF"), dp(18).toFloat(), if (selected) dp(1) else 0, Color.WHITE)
+        layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(8) }
+        setOnClickListener { tap(it); click() }
     }
 
     private fun primary(t: String, click: () -> Unit) = label(t, 14f).apply {
@@ -402,7 +417,14 @@ class ControlUi(
         val input = EditText(a).apply { hint = "Preset name"; setSingleLine() }
         AlertDialog.Builder(a).setTitle("Save preset").setView(input)
             .setPositiveButton("Save") { _, _ ->
-                val n = input.text.toString().trim().ifEmpty { "My preset ${custom.size + 1}" }
+                val requested = input.text.toString().trim().ifEmpty { "My preset ${custom.size + 1}" }
+                val base = requested
+                var n = base
+                var suffix = 2
+                while (custom.any { it.name.equals(n, ignoreCase = true) }) {
+                    n = "$base ($suffix)"
+                    suffix++
+                }
                 custom.add(s.toPreset(n)); store.saveCustom(custom); activeName = n
                 showTab(0); flash("Saved $n")
             }.setNegativeButton("Cancel", null).show()

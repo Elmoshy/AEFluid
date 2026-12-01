@@ -194,6 +194,23 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
     }
 
     private fun applySplat(x: Float, y: Float, vx: Float, vy: Float, color: FloatArray) {
+        // Mirror the complete impulse, including the reflected velocity direction.
+        val points = when (s.symmetry.coerceIn(0, 2)) {
+            1 -> listOf(Triple(x, y, 0))
+            2 -> listOf(Triple(x, y, 0), Triple(1f - x, y, 1),
+                Triple(x, 1f - y, 2), Triple(1f - x, 1f - y, 3))
+            else -> listOf(Triple(x, y, 0))
+        }
+        val mirrored = if (s.symmetry == 1) listOf(Triple(x, y, 0), Triple(1f - x, y, 1)) else points
+        val unique = mirrored.distinctBy { (it.first * 100000f).toInt() to (it.second * 100000f).toInt() }
+        unique.forEach { (px, py, mirror) ->
+            val reflectedX = mirror == 1 || mirror == 3
+            val reflectedY = mirror == 2 || mirror == 3
+            applySplatSingle(px, py, if (reflectedX) -vx else vx, if (reflectedY) -vy else vy, color)
+        }
+    }
+
+    private fun applySplatSingle(x: Float, y: Float, vx: Float, vy: Float, color: FloatArray) {
         val a = aspect()
         val base = s.splatSize / 100f
         val radius = if (a > 1f) base * a else base

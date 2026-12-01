@@ -2,7 +2,7 @@ package com.elmoshy.aefluid.engine
 
 class Preset(
     val name: String, val palette: Palette, val curl: Float, val viscosity: Float, val dyeFade: Float,
-    val splatSize: Float, val glow: Float, val force: Float, val auto: Float
+    val splatSize: Float, val glow: Float, val force: Float, val auto: Float, val symmetry: Int = 0
 )
 
 /** Live simulation settings. Written by the UI thread, read by the GL thread. */
@@ -16,13 +16,15 @@ class FluidSettings {
     @Volatile var force = 6000f
     @Volatile var auto = 0.3f           // ambient auto flow
     @Volatile var paused = false
+    /** 0 = off, 1 = mirror across the vertical axis, 2 = four-way symmetry. */
+    @Volatile var symmetry = 0
 
     fun load(p: Preset) {
         palette = p.palette; curl = p.curl; viscosity = p.viscosity; dyeFade = p.dyeFade
-        splatSize = p.splatSize; glow = p.glow; force = p.force; auto = p.auto
+        splatSize = p.splatSize; glow = p.glow; force = p.force; auto = p.auto; symmetry = p.symmetry.coerceIn(0, 2)
     }
 
-    fun toPreset(name: String) = Preset(name, palette, curl, viscosity, dyeFade, splatSize, glow, force, auto)
+    fun toPreset(name: String) = Preset(name, palette, curl, viscosity, dyeFade, splatSize, glow, force, auto, symmetry)
 }
 
 object Presets {

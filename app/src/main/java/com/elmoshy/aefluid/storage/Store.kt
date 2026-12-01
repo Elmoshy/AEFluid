@@ -10,10 +10,16 @@ import org.json.JSONObject
 class Store(ctx: Context) {
     private val sp = ctx.getSharedPreferences("aefluid", Context.MODE_PRIVATE)
 
-    fun loadCustom(): MutableList<Preset> = runCatching {
-        val a = JSONArray(sp.getString("custom", "[]"))
-        MutableList(a.length()) { fromJson(a.getJSONObject(it)) }
-    }.getOrElse { mutableListOf() }
+    fun loadCustom(): MutableList<Preset> {
+        val array = runCatching { JSONArray(sp.getString("custom", "[]")) }.getOrNull()
+            ?: return mutableListOf()
+        val result = mutableListOf<Preset>()
+        for (index in 0 until array.length()) {
+            val preset = runCatching { fromJson(array.getJSONObject(index)) }.getOrNull()
+            if (preset != null) result.add(preset)
+        }
+        return result
+    }
 
     fun saveCustom(list: List<Preset>) {
         val a = JSONArray()
@@ -30,15 +36,19 @@ class Store(ctx: Context) {
         .put("curl", p.curl.toDouble()).put("visc", p.viscosity.toDouble()).put("fade", p.dyeFade.toDouble())
         .put("size", p.splatSize.toDouble()).put("glow", p.glow.toDouble())
         .put("force", p.force.toDouble()).put("auto", p.auto.toDouble())
+        .put("symmetry", p.symmetry.coerceIn(0, 2))
 
     private fun fromJson(o: JSONObject): Preset {
         val st = o.getJSONArray("stops")
-        val name = o.getString("name")
+        val name = o.getString("name").trim()
+        require(name.isNotEmpty() && st.length() >= 2)
+        val values = listOf("curl", "visc", "fade", "size", "glow", "force", "auto")
+            .map { o.getDouble(it).toFloat() }
+        require(values.all { it.isFinite() })
         return Preset(
             name, Palette(name, List(st.length()) { st.getInt(it) }),
-            o.getDouble("curl").toFloat(), o.getDouble("visc").toFloat(), o.getDouble("fade").toFloat(),
-            o.getDouble("size").toFloat(), o.getDouble("glow").toFloat(),
-            o.getDouble("force").toFloat(), o.getDouble("auto").toFloat()
+            values[0], values[1], values[2], values[3], values[4], values[5], values[6],
+            o.optInt("symmetry", 0).coerceIn(0, 2)
         )
     }
 }

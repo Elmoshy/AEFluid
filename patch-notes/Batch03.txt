@@ -1,0 +1,25 @@
+AEFluid Batch 03 — Symmetry & Preset Persistence
+
+Files to replace under app/src/main/java/com/elmoshy/aefluid/:
+- engine/FluidSettings.kt
+- engine/FluidRenderer.kt
+- storage/Store.kt
+- ui/ControlUi.kt
+
+Features:
+- Off / Mirror / Four-way symmetry controls in Studio > Physics.
+- Reflected splats also reflect the velocity vector so the mirrored flow direction remains coherent.
+- Symmetry is included in saved custom presets and the last-session preset.
+- Existing saved presets remain compatible: missing symmetry is interpreted as Off.
+- Corrupt custom preset entries are skipped individually rather than discarding the entire custom preset list.
+- Duplicate custom preset names receive a numeric suffix.
+
+Install:
+1. Back up the current project.
+2. Extract this ZIP.
+3. Copy the app folder into the project root and allow replacement.
+4. Commit/push and run the Android GitHub Actions workflow.
+
+Validation:
+- ZIP contents and Kotlin source structure were checked.
+- A full Android Gradle build and device test were not run in this environment.
