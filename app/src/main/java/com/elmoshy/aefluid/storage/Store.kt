@@ -1,6 +1,7 @@
 package com.elmoshy.aefluid.storage
 
 import android.content.Context
+import com.elmoshy.aefluid.engine.FluidSettings
 import com.elmoshy.aefluid.engine.Palette
 import com.elmoshy.aefluid.engine.Preset
 import org.json.JSONArray
@@ -30,6 +31,16 @@ class Store(ctx: Context) {
     fun saveLast(p: Preset) = sp.edit().putString("last", toJson(p).toString()).apply()
 
     fun loadLast(): Preset? = sp.getString("last", null)?.let { runCatching { fromJson(JSONObject(it)) }.getOrNull() }
+
+    fun saveMisc(s: FluidSettings) {
+        sp.edit().putFloat("tilt", s.tilt).putFloat("toolPower", s.toolPower).putFloat("toolReach", s.toolReach).apply()
+    }
+
+    fun loadMisc(s: FluidSettings) {
+        s.tilt = sp.getFloat("tilt", 0f).coerceIn(0f, 1.5f)
+        s.toolPower = sp.getFloat("toolPower", 1f).coerceIn(0.2f, 3f)
+        s.toolReach = sp.getFloat("toolReach", 1f).coerceIn(0.4f, 3f)
+    }
 
     private fun toJson(p: Preset) = JSONObject()
         .put("name", p.name).put("stops", JSONArray(p.palette.stops))

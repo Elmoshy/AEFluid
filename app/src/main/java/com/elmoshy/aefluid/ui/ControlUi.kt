@@ -4,24 +4,20 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ClipDrawable
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import com.elmoshy.aefluid.engine.FluidSettings
 import com.elmoshy.aefluid.engine.FluidView
@@ -58,12 +54,21 @@ class ControlUi(
     private var lab: IntArray? = null
     private var activeName: String? = null
     private var scroller: ScrollView? = null
+    private val pills = ArrayList<PillSlider>()
+    private var token = 0
+    private var slideId = 0
+    private var toastToken = 0
     private val rows = ArrayList<HorizontalScrollView>()
     private val panelH = (a.resources.displayMetrics.heightPixels * 0.54f).toInt()
 
+    // State changes are applied directly and animations are only decoration, so the UI can never get stuck
+    // in a half-animated state (this is what made the Studio sheet "not open" on some phones).
     private val hideBar = Runnable {
-        if (!open) bar.animate().alpha(0f).translationY(dp(10).toFloat()).setDuration(450)
-            .withEndAction { if (!open) bar.visibility = View.INVISIBLE }.start()
+        if (!open) {
+            val id = token
+            bar.animate().alpha(0f).setDuration(450).start()
+            ui.postDelayed({ if (!open && id == token) { bar.alpha = 0f; bar.visibility = View.INVISIBLE } }, 520)
+        }
     }
 
     private fun dp(v: Int) = (v * a.resources.displayMetrics.density).toInt()
@@ -83,10 +88,12 @@ class ControlUi(
 
     private fun poke() {
         if (open) return
+        token++
         ui.removeCallbacks(hideBar)
         bar.animate().cancel()
+        bar.alpha = 1f
+        bar.translationY = 0f
         bar.visibility = View.VISIBLE
-        bar.animate().alpha(1f).translationY(0f).setDuration(180).start()
         ui.postDelayed(hideBar, 5500)
     }
 
@@ -94,7 +101,9 @@ class ControlUi(
         toast.text = t
         toast.animate().cancel()
         toast.alpha = 1f
+        val id = ++toastToken
         toast.animate().alpha(0f).setStartDelay(1000).setDuration(500).start()
+        ui.postDelayed({ if (id == toastToken) toast.alpha = 0f }, 1700)
     }
 
     /** Round glass button with icon and caption. */
@@ -181,8 +190,8 @@ class ControlUi(
             background = shape(argb("#1FFFFFFF"), dp(20).toFloat())
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
-        listOf("Presets", "Colors", "Physics").forEachIndexed { i, t ->
-            val tv = label(t, 14f).apply {
+        listOf("Presets", "Colors", "Physics", "Tools").forEachIndexed { i, t ->
+            val tv = label(t, 13f).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(9), 0, dp(9))
                 setOnClickListener { tap(it); if (i == 1) lab = null; showTab(i) }
@@ -198,11 +207,10 @@ class ControlUi(
             var y0 = 0f
             setOnTouchListener { _, e ->
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { y0 = e.rawY; panel.animate().cancel() }
+                    MotionEvent.ACTION_DOWN -> { y0 = e.rawY; slideId++ }
                     MotionEvent.ACTION_MOVE -> panel.translationY = maxOf(0f, e.rawY - y0)
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                        if (panel.translationY > panelH * 0.22f) closePanel()
-                        else panel.animate().translationY(0f).setDuration(180).start()
+                        if (panel.translationY > panelH * 0.22f) closePanel() else slide(0f, 160)
                 }
                 true
             }
@@ -213,20 +221,44 @@ class ControlUi(
         root.addView(panel, FrameLayout.LayoutParams(MATCH, panelH, Gravity.BOTTOM))
     }
 
+    /** Handler-driven slide: always ends exactly on `to`, even if frame callbacks are late. */
+    private fun slide(to: Float, ms: Long, done: (() -> Unit)? = null) {
+        val id = ++slideId
+        val from = panel.translationY
+        val t0 = SystemClock.uptimeMillis()
+        val step = object : Runnable {
+            override fun run() {
+                if (id != slideId) return
+                val k = ((SystemClock.uptimeMillis() - t0) / ms.toFloat()).coerceIn(0f, 1f)
+                val e = 1f - (1f - k) * (1f - k) * (1f - k)
+                panel.translationY = from + (to - from) * e
+                if (k < 1f) ui.postDelayed(this, 16) else done?.invoke()
+            }
+        }
+        ui.post(step)
+    }
+
     private fun openPanel() {
         open = true
+        token++
         ui.removeCallbacks(hideBar); bar.animate().cancel(); bar.visibility = View.INVISIBLE
         panel.animate().cancel()
+        panel.alpha = 1f
         panel.visibility = View.VISIBLE
-        panel.translationY = panelH.toFloat()
-        panel.animate().translationY(0f).setDuration(280).setInterpolator(DecelerateInterpolator(2f)).start()
+        panel.translationY = panelH * 0.25f
+        panel.bringToFront()
         showTab(tab)
+        slide(0f, 220)
+        ui.postDelayed({ if (open) panel.translationY = 0f }, 450)   // guarantee the final position
     }
 
     private fun closePanel() {
+        if (!open) return
         open = false
         store.saveLast(s.toPreset("last"))
-        panel.animate().translationY(panelH.toFloat()).setDuration(220).withEndAction { if (!open) panel.visibility = View.GONE }.start()
+        store.saveMisc(s)
+        slide(panelH.toFloat(), 200) { if (!open) panel.visibility = View.GONE }
+        ui.postDelayed({ if (!open) panel.visibility = View.GONE }, 500)
         poke()
     }
 
@@ -241,10 +273,11 @@ class ControlUi(
             t.background = if (on) shape(argb("#33FFFFFF"), dp(17).toFloat()) else null
         }
         rows.clear()
+        pills.clear()
         val sv = ScrollView(a).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addView(when (i) { 0 -> presetsTab(); 1 -> colorsTab(); else -> physicsTab() })
+            addView(when (i) { 0 -> presetsTab(); 1 -> colorsTab(); 2 -> physicsTab(); else -> toolsTab() })
         }
         scroller = sv
         body.removeAllViews()
@@ -309,19 +342,16 @@ class ControlUi(
             fun rainbow() = IntArray(7) { Color.HSVToColor(floatArrayOf(it * 60f % 360f, 1f, 1f)) }
             fun satColors() = intArrayOf(Color.HSVToColor(floatArrayOf(hsv[0], 0f, 1f)), Color.HSVToColor(floatArrayOf(hsv[0], 1f, 1f)))
             fun valColors() = intArrayOf(Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], 0.2f)), Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], 1f)))
-            val hueT = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, rainbow())
-            val satT = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, satColors())
-            val valT = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, valColors())
             fun upd() {
                 l[slot] = Color.HSVToColor(hsv)
                 (swatches[slot]?.background as? GradientDrawable)?.setColor(l[slot])
                 preview.colors = l.copyOf()
-                satT.colors = satColors(); valT.colors = valColors()
+                pills.forEach { it.invalidate() }
                 s.palette = Palette("Custom", l.toList())
             }
-            addView(slider("Hue", 0f, 359f, hsv[0], hueT, { it.toInt().toString() }) { hsv[0] = it; upd() })
-            addView(slider("Saturation", 0f, 1f, hsv[1], satT) { hsv[1] = it; upd() })
-            addView(slider("Brightness", 0.2f, 1f, hsv[2], valT) { hsv[2] = it; upd() })
+            addView(slider("Hue", 0f, 359f, hsv[0], { rainbow() }, { it.toInt().toString() }) { hsv[0] = it; upd() })
+            addView(slider("Saturation", 0f, 1f, hsv[1], { satColors() }) { hsv[1] = it; upd() })
+            addView(slider("Brightness", 0.2f, 1f, hsv[2], { valColors() }) { hsv[2] = it; upd() })
             addView(View(a), LinearLayout.LayoutParams(MATCH, dp(10)))
         }
     }
@@ -349,6 +379,29 @@ class ControlUi(
             store.saveLast(s.toPreset("last"))
             flash("Defaults restored"); showTab(2, true)
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
+        addView(View(a), LinearLayout.LayoutParams(MATCH, dp(10)))
+    }
+
+    private fun toolHint() = when (s.tool) {
+        0 -> "Drag to paint flow"
+        1 -> "Hold to pull everything into a spiral"
+        2 -> "Hold to push the color away"
+        3 -> "Hold to spin the color clockwise"
+        else -> "Hold to spin the color counterclockwise"
+    }
+
+    private fun toolsTab(): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(section("Touch tool"))
+        addView(hRow(listOf("Flow", "Black Hole", "Repel", "Vortex CW", "Vortex CCW").mapIndexed { i, n ->
+            choiceChip(n, s.tool == i) { s.tool = i; flash(n); showTab(3, true) }
+        }))
+        addView(label(toolHint(), 11f, 0.45f).apply { setPadding(dp(2), dp(6), 0, 0) })
+        addView(slider("Tool strength", 0.2f, 3f, s.toolPower) { s.toolPower = it })
+        addView(slider("Tool reach", 0.4f, 3f, s.toolReach) { s.toolReach = it })
+        addView(section("Tilt"))
+        addView(slider("Tilt gravity", 0f, 1.5f, s.tilt) { s.tilt = it })
+        addView(label("Tilt the phone and the color flows downhill. Zero turns it off", 11f, 0.4f).apply { setPadding(dp(2), dp(6), 0, 0) })
         addView(View(a), LinearLayout.LayoutParams(MATCH, dp(10)))
     }
 
@@ -397,49 +450,33 @@ class ControlUi(
             layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(10) }
         }
 
-    /** Slider with live value readout. Plain sliders fill with the active palette; color sliders show their own gradient. */
+    /** Pill slider with a live value readout. Plain sliders fill with the palette; `colors` makes a full-track gradient. */
     private fun slider(
-        title: String, min: Float, max: Float, value: Float, track: GradientDrawable? = null,
-        fmt: (Float) -> String = { String.format(Locale.US, "%.2f", it) }, onChange: (Float) -> Unit
+        title: String, min: Float, max: Float, value: Float, colors: (() -> IntArray)? = null,
+        fmt: (Float) -> String = { String.format(Locale.US, "%.2f", it) }, change: (Float) -> Unit
     ): View = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, dp(4), 0, 0)
-        val readout = label(fmt(value), 12f, 0.55f)
+        val readout = label(fmt(value), 12f, 0.6f)
         addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(2), dp(4), dp(2), 0)
             addView(label(title, 13f, 0.9f), LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(readout)
         })
-        addView(SeekBar(a).apply {
-            this.max = 1000
-            progress = (((value - min) / (max - min)) * 1000f).toInt().coerceIn(0, 1000)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            splitTrack = false
-            val bg = track ?: shape(argb("#2EFFFFFF"), dp(3).toFloat())
-            (bg as GradientDrawable).setSize(-1, dp(6))
-            val fillDrawable = if (track == null) {
-                val pc = s.palette.stops
-                GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(pc.first(), pc.last())).apply { cornerRadius = dp(3).toFloat(); setSize(-1, dp(6)) }
-            } else ColorDrawable(Color.TRANSPARENT)
-            progressDrawable = LayerDrawable(arrayOf(bg, ClipDrawable(fillDrawable, Gravity.START, ClipDrawable.HORIZONTAL))).apply {
-                setId(0, android.R.id.background); setId(1, android.R.id.progress)
+        val pill = PillSlider(a).apply {
+            fullTrack = colors != null
+            this.colors = colors ?: { s.palette.stops.toIntArray() }
+            progress = (value - min) / (max - min)
+            onChange = { p ->
+                val v = min + (max - min) * p
+                readout.text = fmt(v)
+                activeName = null
+                change(v)
             }
-            thumb = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL; setColor(Color.WHITE); setSize(dp(22), dp(22)); setStroke(dp(3), argb("#55000000"))
-            }
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    if (!fromUser) return
-                    val v = min + (max - min) * p / 1000f
-                    readout.text = fmt(v)
-                    activeName = null
-                    onChange(v)
-                }
-                override fun onStartTrackingTouch(sb: SeekBar?) {}
-                override fun onStopTrackingTouch(sb: SeekBar?) {}
-            })
-        }, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        pills.add(pill)
+        addView(pill, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
     // ---- actions ----

@@ -8,9 +8,9 @@ Offline GPU fluid simulation art for Android. Black screen, living color, your f
 - Zero dependencies and no INTERNET permission
 
 ## Status
-Phase 02.3 — UI & Controls, performance pass (batched GPU splats, smooth Mirror/Four-way). Next: Black Hole, Vortex, Gyroscope.
+Phase 03 — touch tools (Black Hole, Repel, Vortex), tilt gravity, pill sliders, Studio sheet fix. Next: Gestures, Audio reactive, Live wallpaper.
 
 ## Build
 Push to `main`: GitHub Actions builds one release APK and uploads it as a plain `AEFluid.apk` (no zip).
-Tag `v0.2.3` to also publish it as a GitHub Release.
+Tag `v0.3.0` to also publish it as a GitHub Release.
 Local: `gradle assembleRelease` (Gradle 8.9, JDK 17).

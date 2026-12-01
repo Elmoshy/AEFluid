@@ -35,6 +35,8 @@ internal class Program(vertex: String, fragment: String) {
     fun f1(name: String, v: Float) = glUniform1f(loc(name), v)
     fun f2(name: String, a: Float, b: Float) = glUniform2f(loc(name), a, b)
     fun f3(name: String, a: Float, b: Float, c: Float) = glUniform3f(loc(name), a, b, c)
+    fun i1(name: String, v: Int) = glUniform1i(loc(name), v)
+    fun v4(name: String, data: FloatArray, count: Int) = glUniform4fv(loc(name), count, data, 0)
 
     fun tex(name: String, fbo: Fbo, unit: Int) {
         glActiveTexture(GL_TEXTURE0 + unit)

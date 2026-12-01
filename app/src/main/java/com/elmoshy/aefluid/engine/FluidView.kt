@@ -86,18 +86,24 @@ class FluidView(context: Context, private val settings: FluidSettings) : GLSurfa
                 val i = e.actionIndex
                 val p = Pointer(e.getX(i) / w, 1f - e.getY(i) / h, Random.nextFloat())
                 pointers[e.getPointerId(i)] = p
-                val c = settings.palette.at(p.t)
-                renderer.addSplat(FluidRenderer.Splat(p.x, p.y,
-                    (Random.nextFloat() - 0.5f) * 0.004f, (Random.nextFloat() - 0.5f) * 0.004f,
-                    floatArrayOf(c[0] * 6f, c[1] * 6f, c[2] * 6f)))
+                if (settings.tool == 0) {
+                    val c = settings.palette.at(p.t)
+                    renderer.addSplat(FluidRenderer.Splat(p.x, p.y,
+                        (Random.nextFloat() - 0.5f) * 0.004f, (Random.nextFloat() - 0.5f) * 0.004f,
+                        floatArrayOf(c[0] * 6f, c[1] * 6f, c[2] * 6f)))
+                }
             }
             MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) {
                 val p = pointers[e.getPointerId(i)] ?: continue
-                // Historical samples keep fast strokes continuous; emitMove spaces them out.
-                for (hIndex in 0 until e.historySize) {
-                    emitMove(p, e.getHistoricalX(i, hIndex) / w, 1f - e.getHistoricalY(i, hIndex) / h)
+                if (settings.tool == 0) {
+                    // Historical samples keep fast strokes continuous; emitMove spaces them out.
+                    for (hIndex in 0 until e.historySize) {
+                        emitMove(p, e.getHistoricalX(i, hIndex) / w, 1f - e.getHistoricalY(i, hIndex) / h)
+                    }
+                    emitMove(p, e.getX(i) / w, 1f - e.getY(i) / h)
+                } else {
+                    p.x = e.getX(i) / w; p.y = 1f - e.getY(i) / h; p.t += HUE_STEP
                 }
-                emitMove(p, e.getX(i) / w, 1f - e.getY(i) / h)
             }
             MotionEvent.ACTION_UP -> {
                 pointers.clear()
@@ -106,6 +112,24 @@ class FluidView(context: Context, private val settings: FluidSettings) : GLSurfa
             MotionEvent.ACTION_POINTER_UP -> pointers.remove(e.getPointerId(e.actionIndex))
             MotionEvent.ACTION_CANCEL -> pointers.clear()
         }
+        publishFields()
         return true
+    }
+
+    /** Held fingers become force fields when a tool other than Flow is selected. */
+    private fun publishFields() {
+        val tool = settings.tool
+        if (tool == 0 || pointers.isEmpty()) {
+            if (renderer.fields.isNotEmpty()) renderer.fields = emptyArray()
+            return
+        }
+        renderer.fields = pointers.values.take(4).map { p ->
+            when (tool) {
+                1 -> FluidRenderer.Field(p.x, p.y, 1f, 0.5f, false, p.t)       // black hole: pull plus a little spin
+                2 -> FluidRenderer.Field(p.x, p.y, -1.2f, 0f, true, p.t)       // repel
+                3 -> FluidRenderer.Field(p.x, p.y, 0.15f, -1.6f, true, p.t)    // vortex clockwise
+                else -> FluidRenderer.Field(p.x, p.y, 0.15f, 1.6f, true, p.t)  // vortex counterclockwise
+            }
+        }.toTypedArray()
     }
 }

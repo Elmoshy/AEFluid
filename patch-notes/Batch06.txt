@@ -1,0 +1,20 @@
+AEFluid Batch 06 (includes everything from Batch 05)
+
+Fixes
+- Studio sheet: opening it hid the button bar but the sheet could stay invisible until you tapped around.
+  Opening, closing, the bar and the toast now set their final state directly. Animations are decoration only.
+- Black screen guard: the advection pass now clears NaN/Inf and clamps values, so extreme force + symmetry can no longer
+  blank the screen until Clear.
+- Built-in presets no longer switch Symmetry off (saved presets still store their own symmetry).
+
+New
+- Pill sliders: fat track with round ends, a white ball inside, palette gradient fill. Color Lab sliders show their own gradient.
+- Tools tab: Flow, Black Hole, Repel, Vortex clockwise, Vortex counterclockwise, with Strength and Reach. Up to 4 fingers.
+- Tilt gravity: tilt the phone and the color flows downhill (accelerometer, follows screen rotation). Slider 0 = off.
+
+Files (extract over the project root, allow replacement)
+- engine: FluidRenderer, FluidView, FluidSettings, Shaders, GlUtil
+- ui: ControlUi, PillSlider (new)
+- storage/Store, MainActivity, app/build.gradle.kts, README.md
+
+Validation: code reviewed by hand. No Gradle build and no device run were possible here.

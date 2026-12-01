@@ -2,7 +2,8 @@ package com.elmoshy.aefluid.engine
 
 class Preset(
     val name: String, val palette: Palette, val curl: Float, val viscosity: Float, val dyeFade: Float,
-    val splatSize: Float, val glow: Float, val force: Float, val auto: Float, val symmetry: Int = 0
+    val splatSize: Float, val glow: Float, val force: Float, val auto: Float,
+    val symmetry: Int = -1      // -1 = keep whatever symmetry is active
 )
 
 /** Live simulation settings. Written by the UI thread, read by the GL thread. */
@@ -19,9 +20,19 @@ class FluidSettings {
     /** 0 = off, 1 = mirror across the vertical axis, 2 = four-way symmetry. */
     @Volatile var symmetry = 0
 
+    // Touch tools and tilt (kept outside presets: they describe how you play, not the look).
+    /** 0 Flow, 1 Black Hole, 2 Repel, 3 Vortex clockwise, 4 Vortex counterclockwise. */
+    @Volatile var tool = 0
+    @Volatile var toolPower = 1f
+    @Volatile var toolReach = 1f
+    @Volatile var tilt = 0f             // 0 = off
+    @Volatile var gx = 0f               // smoothed gravity direction in screen space, -1..1
+    @Volatile var gy = 0f
+
     fun load(p: Preset) {
         palette = p.palette; curl = p.curl; viscosity = p.viscosity; dyeFade = p.dyeFade
-        splatSize = p.splatSize; glow = p.glow; force = p.force; auto = p.auto; symmetry = p.symmetry.coerceIn(0, 2)
+        splatSize = p.splatSize; glow = p.glow; force = p.force; auto = p.auto
+        if (p.symmetry >= 0) symmetry = p.symmetry.coerceIn(0, 2)
     }
 
     fun toPreset(name: String) = Preset(name, palette, curl, viscosity, dyeFade, splatSize, glow, force, auto, symmetry)

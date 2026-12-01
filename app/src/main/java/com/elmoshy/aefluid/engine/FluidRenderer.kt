@@ -23,6 +23,11 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
     /** dx and dy are normalized finger deltas (0..1 of the screen). */
     class Splat(val x: Float, val y: Float, val dx: Float, val dy: Float, val color: FloatArray)
 
+    /** A held finger acting as a force field. attract > 0 pulls in, swirl > 0 spins counterclockwise. */
+    class Field(val x: Float, val y: Float, val attract: Float, val swirl: Float, val emit: Boolean, val t: Float)
+
+    @Volatile var fields: Array<Field> = emptyArray()
+
     private companion object {
         const val SIM_RES = 128
         const val DYE_RES = 512
@@ -151,6 +156,45 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
             floatArrayOf(c[0] * 3f, c[1] * 3f, c[2] * 3f))
     }
 
+    private var emitTimer = 0f
+
+    /** Vortex and Repel drip a little color at the finger so there is something to move. */
+    private fun emitFields(dt: Float) {
+        val fs = fields
+        if (fs.isEmpty()) return
+        emitTimer += dt
+        if (emitTimer < 0.04f) return
+        emitTimer = 0f
+        for (f in fs) {
+            if (!f.emit) continue
+            val c = s.palette.at(f.t)
+            addStamp(f.x, f.y, 0f, 0f, floatArrayOf(c[0] * 2f, c[1] * 2f, c[2] * 2f))
+        }
+    }
+
+    private val fieldData = FloatArray(16)
+
+    /** Black hole, repel, vortex and tilt gravity: one extra pass over the velocity field. */
+    private fun applyFields(dt: Float) {
+        val fs = fields
+        val n = min(fs.size, 4)
+        val tilt = s.tilt
+        if (n == 0 && tilt <= 0.001f) return
+        val power = 900f * s.toolPower
+        for (i in 0 until n) {
+            val f = fs[i]
+            fieldData[i * 4] = f.x; fieldData[i * 4 + 1] = f.y
+            fieldData[i * 4 + 2] = f.attract * power; fieldData[i * 4 + 3] = f.swirl * power
+        }
+        fieldP.use()
+        fieldP.tex("uVelocity", velocity.read, 0)
+        fieldP.f1("dt", dt); fieldP.f1("aspect", aspect()); fieldP.f1("radius", 0.014f * s.toolReach)
+        fieldP.f2("gravity", s.gx * tilt * 1500f, s.gy * tilt * 1500f)
+        fieldP.i1("count", n)
+        fieldP.v4("fields", fieldData, 4)
+        blit(velocity.write); velocity.swap()
+    }
+
     private var width = 1
     private var height = 1
     private var ready = false
@@ -179,6 +223,7 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
     private lateinit var pressP: Program
     private lateinit var gradP: Program
     private lateinit var displayP: Program
+    private lateinit var fieldP: Program
 
     private lateinit var dye: DoubleFbo
     private lateinit var velocity: DoubleFbo
@@ -204,6 +249,7 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
         curlP = Program(v, Shaders.CURL);         vortP = Program(v, Shaders.VORTICITY)
         pressP = Program(v, Shaders.PRESSURE);    gradP = Program(v, Shaders.GRADIENT)
         displayP = Program(v, Shaders.DISPLAY)
+        fieldP = Program(v, Shaders.FIELD)
         glDisable(GL_BLEND)
         glDisable(GL_DEPTH_TEST)
         glDisable(GL_SCISSOR_TEST)
@@ -270,6 +316,7 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
                 val dt = min(accumulator, MAX_DT)
                 accumulator = 0f
                 autoFlow(dt)
+                emitFields(dt)
                 flushStamps()
                 step(dt)
             } else {
@@ -305,6 +352,7 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
     }
 
     private fun step(dt: Float) {
+        applyFields(dt)
         val tx = velocity.read.texelX
         val ty = velocity.read.texelY
 

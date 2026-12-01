@@ -42,7 +42,29 @@ void main() {
     vec2 coord = vUv - dt * texture(uVelocity, vUv).xy * texelSize;
     coord = clamp(coord, vec2(0.001), vec2(0.999));
     float fade = 1.0 / (1.0 + max(dissipation, 0.0) * dt);
-    fragColor = texture(uSource, coord) * fade;
+    vec4 r = texture(uSource, coord) * fade;
+    if (any(isnan(r)) || any(isinf(r))) r = vec4(0.0);
+    fragColor = clamp(r, -1000.0, 1000.0);
+}
+""")
+
+    // Force fields: held fingers (black hole, repel, vortex) plus tilt gravity. fields[i] = x, y, attract, swirl.
+    val FIELD = frag("""
+uniform sampler2D uVelocity;
+uniform float dt; uniform float aspect; uniform float radius;
+uniform vec2 gravity; uniform int count; uniform vec4 fields[4];
+void main() {
+    vec2 v = texture(uVelocity, vUv).xy + gravity * dt;
+    for (int i = 0; i < 4; i++) {
+        if (i >= count) break;
+        vec2 p = fields[i].xy - vUv; p.x *= aspect;
+        float d2 = dot(p, p);
+        float g = exp(-d2 / radius);
+        vec2 dir = p * inversesqrt(d2 + 0.0004);
+        vec2 perp = vec2(-dir.y, dir.x);
+        v += (dir * fields[i].z + perp * fields[i].w) * g * dt;
+    }
+    fragColor = vec4(clamp(v, -1000.0, 1000.0), 0.0, 1.0);
 }
 """)
 
