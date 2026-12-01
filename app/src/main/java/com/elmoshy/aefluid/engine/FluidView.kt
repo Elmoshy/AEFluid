@@ -20,35 +20,41 @@ class FluidView(context: Context, private val settings: FluidSettings) : GLSurfa
         preserveEGLContextOnPause = true
     }
 
-    /** Called on every finger down so the UI can come back with a simple tap. */
-    var onDown: (() -> Unit)? = null
-
     fun clear() = renderer.clear()
+
+    private fun emitMove(p: Pointer, nx: Float, ny: Float) {
+        val dx = nx - p.x
+        val dy = ny - p.y
+        if (dx != 0f || dy != 0f) {
+            p.t += 0.002f
+            renderer.addSplat(FluidRenderer.Splat(nx, ny, dx, dy, settings.palette.at(p.t)))
+        }
+        p.x = nx
+        p.y = ny
+    }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val w = width.toFloat()
         val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
                 val p = Pointer(e.getX(i) / w, 1f - e.getY(i) / h, Random.nextFloat())
                 pointers[e.getPointerId(i)] = p
-                onDown?.invoke()
                 renderer.addSplat(FluidRenderer.Splat(p.x, p.y,
                     (Random.nextFloat() - 0.5f) * 0.004f, (Random.nextFloat() - 0.5f) * 0.004f,
                     settings.palette.at(p.t).map { it * 6f }.toFloatArray()))
             }
             MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) {
                 val p = pointers[e.getPointerId(i)] ?: continue
-                val nx = e.getX(i) / w
-                val ny = 1f - e.getY(i) / h
-                val dx = nx - p.x
-                val dy = ny - p.y
-                if (dx != 0f || dy != 0f) {
-                    p.t += 0.002f
-                    renderer.addSplat(FluidRenderer.Splat(nx, ny, dx, dy, settings.palette.at(p.t)))
+                // Historical samples preserve fast strokes instead of jumping straight to the latest point.
+                for (hIndex in 0 until e.historySize) {
+                    val hx = e.getHistoricalX(i, hIndex) / w
+                    val hy = 1f - e.getHistoricalY(i, hIndex) / h
+                    emitMove(p, hx, hy)
                 }
-                p.x = nx; p.y = ny
+                emitMove(p, e.getX(i) / w, 1f - e.getY(i) / h)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> pointers.remove(e.getPointerId(e.actionIndex))
             MotionEvent.ACTION_CANCEL -> pointers.clear()

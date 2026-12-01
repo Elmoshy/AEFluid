@@ -6,6 +6,7 @@ import android.opengl.GLSurfaceView
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.min
@@ -27,7 +28,27 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
     }
 
     private val inputs = ConcurrentLinkedQueue<Splat>()
-    fun addSplat(sp: Splat) { inputs.add(sp) }
+    private val queuedInputs = AtomicInteger(0)
+    private val maxQueuedInputs = 192
+    private val maxSplatsPerFrame = 64
+    private val fixedStep = 1f / 60f
+    private var accumulator = 0f
+
+    fun addSplat(sp: Splat) {
+        if (!sp.x.isFinite() || !sp.y.isFinite() || !sp.dx.isFinite() || !sp.dy.isFinite() ||
+            sp.color.size < 3 || sp.color.take(3).any { !it.isFinite() }) return
+        while (queuedInputs.get() >= maxQueuedInputs) {
+            if (inputs.poll() != null) queuedInputs.decrementAndGet() else break
+        }
+        inputs.offer(sp)
+        queuedInputs.incrementAndGet()
+    }
+
+    private fun pollInput(): Splat? {
+        val item = inputs.poll() ?: return null
+        queuedInputs.decrementAndGet()
+        return item
+    }
 
     @Volatile private var clearFlag = false
     fun clear() { clearFlag = true }
@@ -91,7 +112,7 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
-        width = w; height = h
+        width = w.coerceAtLeast(1); height = h.coerceAtLeast(1)
         if (ready) { dye.release(); velocity.release(); pressure.release(); divergence.release(); curl.release() }
         val sim = resolution(SIM_RES)
         val dyeRes = resolution(DYE_RES)
@@ -102,6 +123,7 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
         curl = Fbo(sim[0], sim[1], GL_NEAREST)
         ready = true
         lastNanos = 0L
+        accumulator = 0f
         // Opening burst so the screen is alive from the first frame.
         repeat(6) {
             val c = s.palette.at(Random.nextFloat()).map { it * 10f }.toFloatArray()
@@ -113,19 +135,35 @@ class FluidRenderer(private val s: FluidSettings) : GLSurfaceView.Renderer {
     override fun onDrawFrame(gl: GL10?) {
         if (!ready) return
         val now = System.nanoTime()
-        val dt = if (lastNanos == 0L) 0.016f else min((now - lastNanos) / 1e9f, 0.016666f)
+        val dt = if (lastNanos == 0L) 0.016f else min((now - lastNanos) / 1e9f, 0.05f)
         lastNanos = now
 
-        if (clearFlag) { clearFlag = false; dye.clear(); velocity.clear(); pressure.clear() }
+        if (clearFlag) {
+            clearFlag = false
+            dye.clear(); velocity.clear(); pressure.clear(); divergence.clear(); curl.clear()
+            accumulator = 0f
+        }
         if (s.paused) {
             inputs.clear()
+            queuedInputs.set(0)
+            accumulator = 0f
         } else {
-            while (true) {
-                val sp = inputs.poll() ?: break
-                applySplat(sp.x, sp.y, correctX(sp.dx) * s.force, correctY(sp.dy) * s.force, sp.color)
+            repeat(maxSplatsPerFrame) {
+                val sp = pollInput() ?: return@repeat
+                applySplat(sp.x.coerceIn(0f, 1f), sp.y.coerceIn(0f, 1f),
+                    correctX(sp.dx.coerceIn(-1f, 1f)) * s.force,
+                    correctY(sp.dy.coerceIn(-1f, 1f)) * s.force,
+                    floatArrayOf(sp.color[0].coerceIn(0f, 20f), sp.color[1].coerceIn(0f, 20f), sp.color[2].coerceIn(0f, 20f)))
             }
-            autoFlow(dt)
-            step(dt)
+            // Fixed simulation steps keep the solver consistent across 30/60/90/120 Hz displays.
+            accumulator = (accumulator + dt.coerceIn(0f, 0.05f)).coerceAtMost(fixedStep * 3f)
+            var steps = 0
+            while (accumulator >= fixedStep && steps < 3) {
+                autoFlow(fixedStep)
+                step(fixedStep)
+                accumulator -= fixedStep
+                steps++
+            }
         }
         displayP.use()
         displayP.f1("glow", s.glow)
