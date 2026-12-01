@@ -39,7 +39,9 @@ void main() {
 uniform sampler2D uVelocity; uniform sampler2D uSource; uniform float dt; uniform float dissipation;
 void main() {
     vec2 coord = vUv - dt * texture(uVelocity, vUv).xy * texelSize;
-    fragColor = texture(uSource, coord) / (1.0 + dissipation * dt);
+    vec4 r = texture(uSource, coord) / (1.0 + dissipation * dt);
+    if (any(isnan(r)) || any(isinf(r))) r = vec4(0.0);
+    fragColor = clamp(r, -1000.0, 1000.0);
 }
 """)
 

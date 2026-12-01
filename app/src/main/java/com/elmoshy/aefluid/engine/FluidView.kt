@@ -20,6 +20,9 @@ class FluidView(context: Context, private val settings: FluidSettings) : GLSurfa
         preserveEGLContextOnPause = true
     }
 
+    /** Called on every finger down so the UI can come back with a simple tap. */
+    var onDown: (() -> Unit)? = null
+
     fun clear() = renderer.clear()
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -30,6 +33,7 @@ class FluidView(context: Context, private val settings: FluidSettings) : GLSurfa
                 val i = e.actionIndex
                 val p = Pointer(e.getX(i) / w, 1f - e.getY(i) / h, Random.nextFloat())
                 pointers[e.getPointerId(i)] = p
+                onDown?.invoke()
                 renderer.addSplat(FluidRenderer.Splat(p.x, p.y,
                     (Random.nextFloat() - 0.5f) * 0.004f, (Random.nextFloat() - 0.5f) * 0.004f,
                     settings.palette.at(p.t).map { it * 6f }.toFloatArray()))

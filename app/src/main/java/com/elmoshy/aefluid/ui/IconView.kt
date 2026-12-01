@@ -10,7 +10,7 @@ import android.view.View
 
 /** Tiny hand-drawn icon set on a 24 unit grid, so the UI needs no image assets. */
 class IconView(ctx: Context, var kind: Kind) : View(ctx) {
-    enum class Kind { PAUSE, PLAY, CLEAR, DICE, TUNE, DOT }
+    enum class Kind { PAUSE, PLAY, CLEAR, DICE, TUNE, DOT, CHEVRON }
 
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = 2f
@@ -45,6 +45,7 @@ class IconView(ctx: Context, var kind: Kind) : View(ctx) {
                 c.drawLine(4.5f, 8f, 6.8f, 8f, line); c.drawLine(11.4f, 8f, 19.5f, 8f, line); c.drawCircle(9.1f, 8f, 2.3f, line)
                 c.drawLine(4.5f, 16f, 12.6f, 16f, line); c.drawLine(17.2f, 16f, 19.5f, 16f, line); c.drawCircle(14.9f, 16f, 2.3f, line)
             }
+            Kind.CHEVRON -> { line.strokeWidth = 2.4f; c.drawLine(6.5f, 9.5f, 12f, 15f, line); c.drawLine(12f, 15f, 17.5f, 9.5f, line) }
             Kind.DOT -> { line.strokeWidth = 1.6f; c.drawCircle(12f, 12f, 7.5f, line); c.drawCircle(12f, 12f, 2.6f, fill) }
         }
         c.restore()

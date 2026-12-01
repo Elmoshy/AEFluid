@@ -59,9 +59,16 @@ class ControlUi(
     private var activeName: String? = null
     private val panelH = (a.resources.displayMetrics.heightPixels * 0.54f).toInt()
 
+    private val rows = ArrayList<HorizontalScrollView>()
+    private var token = 0
+    private var panelToken = 0
+
     private val hideBar = Runnable {
-        if (!open) bar.animate().alpha(0f).translationY(dp(10).toFloat()).setDuration(450)
-            .withEndAction { if (!open) bar.visibility = View.INVISIBLE }.start()
+        if (!open) {
+            bar.animate().alpha(0f).translationY(dp(10).toFloat()).setDuration(450).start()
+            val t = token
+            ui.postDelayed({ if (!open && t == token) bar.visibility = View.INVISIBLE }, 500)
+        }
     }
 
     private fun dp(v: Int) = (v * a.resources.displayMetrics.density).toInt()
@@ -81,6 +88,7 @@ class ControlUi(
 
     private fun poke() {
         if (open) return
+        token++
         ui.removeCallbacks(hideBar)
         bar.animate().cancel()
         bar.visibility = View.VISIBLE
@@ -148,6 +156,7 @@ class ControlUi(
         }
         root.addView(handle, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(36); rightMargin = dp(10) })
 
+        fluid.onDown = { poke() }
         buildPanel(root)
         poke()
     }
@@ -179,7 +188,16 @@ class ControlUi(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             addView(grabber, LinearLayout.LayoutParams(dp(42), dp(4)).apply { topMargin = dp(10); bottomMargin = dp(12) })
-            addView(seg, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(seg, LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(FrameLayout(a).apply {
+                    background = glass(dp(20).toFloat())
+                    addView(IconView(a, IconView.Kind.CHEVRON), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                    setOnClickListener { tap(it); closePanel() }
+                }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { leftMargin = dp(10) })
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
             setPadding(0, 0, 0, dp(6))
             var y0 = 0f
             setOnTouchListener { _, e ->
@@ -201,7 +219,8 @@ class ControlUi(
 
     private fun openPanel() {
         open = true
-        ui.removeCallbacks(hideBar); bar.animate().cancel(); bar.visibility = View.INVISIBLE
+        token++; ui.removeCallbacks(hideBar); bar.animate().cancel(); bar.visibility = View.INVISIBLE
+        panelToken++; panel.animate().cancel()
         panel.visibility = View.VISIBLE
         panel.translationY = panelH.toFloat()
         panel.animate().translationY(0f).setDuration(280).setInterpolator(DecelerateInterpolator(2f)).start()
@@ -211,23 +230,37 @@ class ControlUi(
     private fun closePanel() {
         open = false
         store.saveLast(s.toPreset("last"))
-        panel.animate().translationY(panelH.toFloat()).setDuration(220).withEndAction { panel.visibility = View.GONE }.start()
+        panel.animate().cancel()
+        panel.animate().translationY(panelH.toFloat()).setDuration(220).start()
+        val t = ++panelToken
+        ui.postDelayed({ if (!open && t == panelToken) panel.visibility = View.GONE }, 260)
         poke()
     }
 
-    private fun showTab(i: Int) {
+    private fun showTab(i: Int, keep: Boolean = false) {
+        val same = keep && i == tab
         tab = i
         tabs.forEachIndexed { k, t ->
             val on = k == i
             t.alpha = if (on) 1f else 0.5f
             t.background = if (on) shape(argb("#33FFFFFF"), dp(17).toFloat()) else null
         }
+        val xs = if (same) rows.map { it.scrollX } else emptyList()
+        val y = if (same) ((body.getChildAt(0) as? ScrollView)?.scrollY ?: 0) else 0
+        rows.clear()
         body.removeAllViews()
-        body.addView(ScrollView(a).apply {
+        val sv = ScrollView(a).apply {
             isVerticalScrollBarEnabled = false
             addView(when (i) { 0 -> presetsTab(); 1 -> colorsTab(); else -> physicsTab() })
-            alpha = 0f; animate().alpha(1f).setDuration(160).start()
-        })
+        }
+        body.addView(sv)
+        if (same) {
+            // Keep scroll positions so picking something never makes the sheet jump or flash.
+            sv.post { sv.scrollTo(0, y) }
+            rows.forEachIndexed { k, r -> val x = xs.getOrElse(k) { 0 }; r.post { r.scrollTo(x, 0) } }
+        } else {
+            sv.alpha = 0f; sv.animate().alpha(1f).setDuration(160).start()
+        }
     }
 
     // ---- tabs ----
@@ -243,7 +276,7 @@ class ControlUi(
         } else {
             addView(hRow(custom.map { p ->
                 chip(p.name, p.palette.stops.toIntArray(), activeName == p.name, { applyPreset(p) },
-                    { custom.remove(p); store.saveCustom(custom); showTab(0); flash("Deleted ${p.name}") })
+                    { custom.remove(p); store.saveCustom(custom); showTab(0, true); flash("Deleted ${p.name}") })
             }))
             addView(label("Long press a saved preset to delete it", 11f, 0.35f).apply { setPadding(0, dp(8), 0, 0) })
         }
@@ -256,7 +289,7 @@ class ControlUi(
             orientation = LinearLayout.VERTICAL
             addView(section("Palettes"))
             addView(hRow(Palettes.ALL.map { p ->
-                chip(p.name, p.stops.toIntArray(), s.palette.name == p.name, { s.palette = p; lab = null; activeName = null; showTab(1) })
+                chip(p.name, p.stops.toIntArray(), s.palette.name == p.name, { s.palette = p; lab = null; activeName = null; showTab(1, true) })
             }))
             addView(section("Color Lab"))
             val preview = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, l.copyOf()).apply { cornerRadius = dp(7).toFloat() }
@@ -267,7 +300,7 @@ class ControlUi(
             for (k in 0..2) {
                 val v = View(a).apply {
                     background = shape(l[k], dp(14).toFloat(), if (k == slot) dp(3) else 0, Color.WHITE)
-                    setOnClickListener { tap(it); slot = k; showTab(1) }
+                    setOnClickListener { tap(it); slot = k; showTab(1, true) }
                 }
                 swatches[k] = v
                 sw.addView(v, LinearLayout.LayoutParams(dp(72), dp(44)).apply { rightMargin = dp(12) })
@@ -318,6 +351,7 @@ class ControlUi(
 
     private fun hRow(items: List<View>): View = HorizontalScrollView(a).apply {
         isHorizontalScrollBarEnabled = false
+        rows.add(this)
         addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; items.forEach { addView(it) } })
     }
 
@@ -395,7 +429,7 @@ class ControlUi(
         s.load(p); lab = null; activeName = p.name
         store.saveLast(s.toPreset("last"))
         flash(p.name)
-        showTab(tab)
+        showTab(tab, true)
     }
 
     private fun savePresetDialog() {
@@ -404,7 +438,7 @@ class ControlUi(
             .setPositiveButton("Save") { _, _ ->
                 val n = input.text.toString().trim().ifEmpty { "My preset ${custom.size + 1}" }
                 custom.add(s.toPreset(n)); store.saveCustom(custom); activeName = n
-                showTab(0); flash("Saved $n")
+                showTab(0, true); flash("Saved $n")
             }.setNegativeButton("Cancel", null).show()
     }
 
