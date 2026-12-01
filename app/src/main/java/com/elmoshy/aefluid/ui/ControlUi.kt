@@ -155,6 +155,9 @@ class ControlUi(
         poke()
     }
 
+    /** Brings the button bar back (called on resume and on touch). */
+    fun wake() = poke()
+
     /** Back button closes the sheet first. Returns true if it consumed the press. */
     fun handleBack(): Boolean {
         if (!open) return false
@@ -341,6 +344,11 @@ class ControlUi(
         addView(slider("Color fade", 0.1f, 4f, s.dyeFade) { s.dyeFade = it })
         addView(slider("Brush size", 0.05f, 1f, s.splatSize) { s.splatSize = it })
         addView(slider("Glow", 0.8f, 3f, s.glow) { s.glow = it })
+        addView(primary("Reset to defaults") {
+            s.load(Presets.DEFAULT); lab = null; activeName = null
+            store.saveLast(s.toPreset("last"))
+            flash("Defaults restored"); showTab(2, true)
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
         addView(View(a), LinearLayout.LayoutParams(MATCH, dp(10)))
     }
 

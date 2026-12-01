@@ -1,0 +1,6 @@
+AEFluid Batch 05 (includes everything from Batch 04)
+
+- New factory defaults: damping 1.00, vorticity 15, flow force 8000, auto flow 0, symmetry Off,
+  color fade 0.70, brush size 0.20, glow 1.50. (Fresh installs only: an installed app keeps its saved "last" look.)
+- Physics tab: "Reset to defaults" button.
+- Controls bar now comes back on touch, on resume and on window focus (it used to hide with no way to get it back).

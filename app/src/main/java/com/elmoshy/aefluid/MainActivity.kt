@@ -45,7 +45,7 @@ class MainActivity : Activity() {
         if (!controls.handleBack()) super.onBackPressed()
     }
 
-    override fun onResume() { super.onResume(); fluidView.onResume() }
+    override fun onResume() { super.onResume(); fluidView.onResume(); controls.wake() }
 
     override fun onPause() {
         store.saveLast(settings.toPreset("last"))
@@ -55,7 +55,7 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) immersive()
+        if (hasFocus) { immersive(); controls.wake() }
     }
 
     private fun immersive() {

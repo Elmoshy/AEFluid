@@ -8,13 +8,13 @@ class Preset(
 /** Live simulation settings. Written by the UI thread, read by the GL thread. */
 class FluidSettings {
     @Volatile var palette: Palette = Palettes.NEON
-    @Volatile var curl = 30f
-    @Volatile var viscosity = 0.2f      // velocity dissipation: higher = heavier and calmer
-    @Volatile var dyeFade = 1.0f        // how fast color fades
-    @Volatile var splatSize = 0.25f     // brush size
-    @Volatile var glow = 1.7f
-    @Volatile var force = 6000f
-    @Volatile var auto = 0.3f           // ambient auto flow
+    @Volatile var curl = 15f
+    @Volatile var viscosity = 1.0f      // velocity dissipation: higher = heavier and calmer
+    @Volatile var dyeFade = 0.70f       // how fast color fades
+    @Volatile var splatSize = 0.20f     // brush size
+    @Volatile var glow = 1.50f
+    @Volatile var force = 8000f
+    @Volatile var auto = 0f             // ambient auto flow
     @Volatile var paused = false
     /** 0 = off, 1 = mirror across the vertical axis, 2 = four-way symmetry. */
     @Volatile var symmetry = 0
@@ -28,6 +28,9 @@ class FluidSettings {
 }
 
 object Presets {
+    /** The app's factory look: also what "Reset to defaults" restores. */
+    val DEFAULT = Preset("Default", Palettes.NEON, 15f, 1.0f, 0.70f, 0.20f, 1.50f, 8000f, 0f, 0)
+
     val BUILT_IN = listOf(
         Preset("Aurora", Palettes.AURORA, 20f, 0.15f, 0.6f, 0.35f, 1.5f, 3500f, 0.4f),
         Preset("Deep Space", Palettes.SPACE, 10f, 0.1f, 0.35f, 0.3f, 2.0f, 2500f, 0.3f),
