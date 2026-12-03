@@ -23,7 +23,7 @@ import java.util.Locale
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 
-/** Compact glass UI for the Particles world. State changes are direct, no animation can leave it stuck. */
+/** Compact glass UI for the Particles world (Triple-A style: 5 modes x 3 effects + symmetry). */
 class ParticleUi(private val a: Activity, private val s: ParticleSettings, private val view: ParticleView) {
     var onHome: (() -> Unit)? = null
 
@@ -34,12 +34,15 @@ class ParticleUi(private val a: Activity, private val s: ParticleSettings, priva
     private lateinit var sheetBody: FrameLayout
     private var sheetOpen = false
 
-    private val modes = listOf("Wave", "Particle", "Gravity")
+    private val modes = listOf("Wave", "Particle", "Gravity", "Linear", "Lightning")
     private val effects = listOf(
-        listOf("Ribbon", "Ripple", "Smoke"),
-        listOf("Fountain", "Burst", "Sparkle"),
-        listOf("Orbit", "Swarm", "Repel")
+        listOf("Ribbon", "Spiral", "Aurora"),
+        listOf("Fountain", "Fireworks", "Galaxy"),
+        listOf("Orbit", "Swarm", "Repel"),
+        listOf("Grid", "Rays", "Tunnel"),
+        listOf("Arcs", "Tesla", "Storm")
     )
+    private val symmetries = listOf("Off", "Mirror", "4-Way", "Kaleido")
 
     private val hide = Runnable {
         if (!sheetOpen) { dock.visibility = View.INVISIBLE; back.visibility = View.INVISIBLE }
@@ -91,7 +94,7 @@ class ParticleUi(private val a: Activity, private val s: ParticleSettings, priva
             background = glass(dp(26).toFloat())
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
-        root.addView(dock, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(28) })
+        root.addView(dock, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(28); leftMargin = dp(12); rightMargin = dp(12) })
 
         buildSheet(root)
         rebuildDock()
@@ -99,22 +102,26 @@ class ParticleUi(private val a: Activity, private val s: ParticleSettings, priva
     }
 
     // ---- dock ----
-    private fun row(items: List<View>) = LinearLayout(a).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
-        items.forEach { addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(4), 0, dp(4), 0) }) }
+    private fun row(items: List<View>) = HorizontalScrollView(a).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            items.forEach { addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(4), 0, dp(4), 0) }) }
+        })
     }
 
     private fun chip(t: String, selected: Boolean, click: () -> Unit) = label(t, 13f, if (selected) 1f else 0.8f).apply {
         gravity = Gravity.CENTER
-        setPadding(dp(16), dp(9), dp(16), dp(9))
+        setPadding(dp(14), dp(8), dp(14), dp(8))
         background = if (selected) shape(argb("#33FFFFFF"), dp(18).toFloat(), dp(2), Color.WHITE) else shape(argb("#14FFFFFF"), dp(18).toFloat())
         setOnClickListener { tap(it); click() }
     }
 
     private fun rebuildDock() {
         dock.removeAllViews()
-        dock.addView(row(modes.mapIndexed { i, n -> chip(n, s.mode == i) { s.mode = i; s.effect = 0; rebuildDock(); wake() } }))
+        dock.addView(row(modes.mapIndexed { i, n -> chip(n, s.mode == i) { s.mode = i; s.effect = 0; rebuildDock(); wake() } }),
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
         dock.addView(row(effects[s.mode].mapIndexed { i, n -> chip(n, s.effect == i) { s.effect = i; rebuildDock(); wake() } }),
             LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(8); gravity = Gravity.CENTER_HORIZONTAL })
         dock.addView(row(listOf(chip("Tune", false) { openSheet() }, chip("Clear", false) { view.clear(); wake() })),
@@ -165,6 +172,8 @@ class ParticleUi(private val a: Activity, private val s: ParticleSettings, priva
             isVerticalScrollBarEnabled = false
             addView(LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
+                addView(section("Symmetry"))
+                addView(row(symmetries.mapIndexed { i, n -> chip(n, s.symmetry == i) { s.symmetry = i; refreshSheet() } }))
                 addView(section("Palette"))
                 addView(HorizontalScrollView(a).apply {
                     isHorizontalScrollBarEnabled = false
