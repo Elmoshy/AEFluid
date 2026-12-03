@@ -55,6 +55,9 @@ class ControlUi(
     private var activeName: String? = null
     private var scroller: ScrollView? = null
     private val pills = ArrayList<PillSlider>()
+
+    /** Set by the host: shows a small back button that returns to the start menu. */
+    var onHome: (() -> Unit)? = null
     private var token = 0
     private var slideId = 0
     private var toastToken = 0
@@ -158,6 +161,14 @@ class ControlUi(
             setOnClickListener { tap(it); if (open) closePanel() else poke() }
         }
         root.addView(handle, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(36); rightMargin = dp(10) })
+
+        onHome?.let { go ->
+            val homeBtn = FrameLayout(a).apply {
+                addView(IconView(a, IconView.Kind.BACK).apply { alpha = 0.55f }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                setOnClickListener { tap(it); go() }
+            }
+            root.addView(homeBtn, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.START).apply { topMargin = dp(36); leftMargin = dp(10) })
+        }
 
         buildPanel(root)
         fluid.onUserTouch = { poke() }   // touching the canvas always brings the buttons back

@@ -1,0 +1,16 @@
+AEFluid Batch 07 (includes everything from Batch 06)
+
+New
+- Start menu: three big gradient cards. Fluid (the current world), Particles (new), Silk (placeholder, coming next).
+- Back button (top left) in every world and the system back gesture return to the start menu.
+- Particles world, inspired by Triple A: up to 15000 glowing points with fading light trails.
+  Three art modes with three effects each: Wave (Ribbon, Ripple, Smoke), Particle (Fountain, Burst, Sparkle),
+  Gravity (Orbit, Swarm, Repel). Up to 5 fingers. A wandering virtual finger keeps it alive when untouched.
+  Tune sheet: palette, particle count, size, trail, glow, speed, power. Clear button.
+
+Files (extract over the project root, allow replacement)
+- new: particles/ParticleSettings, ParticleShaders, ParticleRenderer, ParticleView, ParticleUi, ui/HomeView
+- changed: MainActivity (now hosts the start menu and the worlds), ControlUi (back button), IconView (new icons),
+  app/build.gradle.kts, README.md
+
+Validation: code reviewed by hand. No Gradle build and no device run were possible here.

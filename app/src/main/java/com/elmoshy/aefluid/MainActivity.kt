@@ -15,16 +15,30 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.Toast
 import com.elmoshy.aefluid.engine.FluidSettings
 import com.elmoshy.aefluid.engine.FluidView
+import com.elmoshy.aefluid.particles.ParticleSettings
+import com.elmoshy.aefluid.particles.ParticleUi
+import com.elmoshy.aefluid.particles.ParticleView
 import com.elmoshy.aefluid.storage.Store
 import com.elmoshy.aefluid.ui.ControlUi
+import com.elmoshy.aefluid.ui.HomeView
 
+/** Hosts the start menu and one world at a time: 0 Home, 1 Fluid, 2 Particles. */
 class MainActivity : Activity(), SensorEventListener {
-    private lateinit var fluidView: FluidView
     private lateinit var store: Store
-    private lateinit var controls: ControlUi
+    private lateinit var root: FrameLayout
     private val settings = FluidSettings()
+    private val pSettings = ParticleSettings()
+
+    private var screen = 0
+    private var current: View? = null
+    private var fluidView: FluidView? = null
+    private var controls: ControlUi? = null
+    private var particleView: ParticleView? = null
+    private var particleUi: ParticleUi? = null
+
     private var sensors: SensorManager? = null
     private var gx = 0f
     private var gy = 0f
@@ -37,28 +51,88 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         store = Store(this)
-        store.loadLast()?.let { settings.load(it) }   // Auto Save: resume the last look
+        store.loadLast()?.let { settings.load(it) }   // Auto Save: resume the last Fluid look
         store.loadMisc(settings)
         sensors = getSystemService(SENSOR_SERVICE) as? SensorManager
-        fluidView = FluidView(this, settings)
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            addView(fluidView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-        controls = ControlUi(this, settings, store, fluidView)
-        controls.attach(root)
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(root)
+        showHome()
+    }
+
+    // ---- screens ----
+    private fun show(v: View) {
+        current?.let { root.removeView(it) }
+        current = v
+        root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun leaveWorld() {
+        if (screen == 1) {
+            store.saveLast(settings.toPreset("last"))
+            store.saveMisc(settings)
+            fluidView?.onPause()
+            fluidView = null; controls = null
+        }
+        if (screen == 2) {
+            particleView?.onPause()
+            particleView = null; particleUi = null
+        }
+    }
+
+    private fun showHome() {
+        leaveWorld()
+        screen = 0
+        show(HomeView(this) { openWorld(it) })
+    }
+
+    private fun openWorld(i: Int) {
+        when (i) {
+            0 -> openFluid()
+            1 -> openParticles()
+            else -> Toast.makeText(this, "Silk is coming next", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openFluid() {
+        screen = 1
+        val box = FrameLayout(this)
+        val fv = FluidView(this, settings)
+        box.addView(fv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val ui = ControlUi(this, settings, store, fv)
+        ui.onHome = { showHome() }
+        ui.attach(box)
+        fluidView = fv; controls = ui
+        show(box)
+    }
+
+    private fun openParticles() {
+        screen = 2
+        val box = FrameLayout(this)
+        val pv = ParticleView(this, pSettings)
+        box.addView(pv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val ui = ParticleUi(this, pSettings, pv)
+        ui.onHome = { showHome() }
+        ui.attach(box)
+        particleView = pv; particleUi = ui
+        show(box)
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        if (!controls.handleBack()) super.onBackPressed()
+        when (screen) {
+            1 -> if (controls?.handleBack() != true) showHome()
+            2 -> if (particleUi?.handleBack() != true) showHome()
+            else -> super.onBackPressed()
+        }
     }
 
+    // ---- lifecycle ----
     override fun onResume() {
         super.onResume()
-        fluidView.onResume()
-        controls.wake()
+        when (screen) {
+            1 -> { fluidView?.onResume(); controls?.wake() }
+            2 -> { particleView?.onResume(); particleUi?.wake() }
+        }
         sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
             sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
         }
@@ -68,22 +142,27 @@ class MainActivity : Activity(), SensorEventListener {
         store.saveLast(settings.toPreset("last"))
         store.saveMisc(settings)
         sensors?.unregisterListener(this)
-        fluidView.onPause()
+        fluidView?.onPause()
+        particleView?.onPause()
         super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) { immersive(); controls.wake() }
+        if (hasFocus) {
+            immersive()
+            controls?.wake()
+            particleUi?.wake()
+        }
     }
 
+    // ---- tilt gravity (Fluid) ----
     @Suppress("DEPRECATION")
     private fun rotation(): Int =
         if (Build.VERSION.SDK_INT >= 30) (display?.rotation ?: 0) else windowManager.defaultDisplay.rotation
 
-    /** Tilt gravity: the accelerometer tells which way is downhill on the screen. */
     override fun onSensorChanged(e: SensorEvent) {
-        if (settings.tilt <= 0f) return
+        if (screen != 1 || settings.tilt <= 0f) return
         val ax = e.values[0]
         val ay = e.values[1]
         val (sx, sy) = when (rotation()) {

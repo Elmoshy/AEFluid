@@ -11,8 +11,8 @@ android {
         applicationId = "com.elmoshy.aefluid"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.3.0"
+        versionCode = 7
+        versionName = "0.4.0"
     }
 
     // One fixed key for every build, so a new APK installs over the old one and keeps your saved presets.
