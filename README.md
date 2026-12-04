@@ -8,9 +8,9 @@ Offline GPU fluid simulation art for Android. Black screen, living color, your f
 - Zero dependencies and no INTERNET permission
 
 ## Status
-Phase 04 — start menu with three worlds: Fluid, Particles (Wave, Particle, Gravity) and Silk (next).
+Phase 05 — three worlds (Fluid, Particles, Silk) sharing one glass UI. Settings of every world are saved. Next: gallery export, app icon, Live Wallpaper.
 
 ## Build
 Push to `main`: GitHub Actions builds one release APK and uploads it as a plain `AEFluid.apk` (no zip).
-Tag `v0.4.0` to also publish it as a GitHub Release.
+Tag `v0.5.0` to also publish it as a GitHub Release.
 Local: `gradle assembleRelease` (Gradle 8.9, JDK 17).

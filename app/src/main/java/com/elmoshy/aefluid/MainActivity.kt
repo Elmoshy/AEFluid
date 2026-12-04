@@ -1,6 +1,7 @@
 package com.elmoshy.aefluid
 
 import android.app.Activity
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -15,22 +16,26 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.Toast
 import com.elmoshy.aefluid.engine.FluidSettings
 import com.elmoshy.aefluid.engine.FluidView
 import com.elmoshy.aefluid.particles.ParticleSettings
 import com.elmoshy.aefluid.particles.ParticleUi
 import com.elmoshy.aefluid.particles.ParticleView
+import com.elmoshy.aefluid.silk.SilkSettings
+import com.elmoshy.aefluid.silk.SilkUi
+import com.elmoshy.aefluid.silk.SilkView
 import com.elmoshy.aefluid.storage.Store
 import com.elmoshy.aefluid.ui.ControlUi
 import com.elmoshy.aefluid.ui.HomeView
 
-/** Hosts the start menu and one world at a time: 0 Home, 1 Fluid, 2 Particles. */
+/** Hosts the start menu and one world at a time: 0 Home, 1 Fluid, 2 Particles, 3 Silk. */
 class MainActivity : Activity(), SensorEventListener {
     private lateinit var store: Store
     private lateinit var root: FrameLayout
     private val settings = FluidSettings()
     private val pSettings = ParticleSettings()
+    private val sSettings = SilkSettings()
+    private lateinit var worlds: SharedPreferences
 
     private var screen = 0
     private var current: View? = null
@@ -38,6 +43,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var controls: ControlUi? = null
     private var particleView: ParticleView? = null
     private var particleUi: ParticleUi? = null
+    private var silkView: SilkView? = null
+    private var silkUi: SilkUi? = null
 
     private var sensors: SensorManager? = null
     private var gx = 0f
@@ -54,6 +61,9 @@ class MainActivity : Activity(), SensorEventListener {
         store.loadLast()?.let { settings.load(it) }   // Auto Save: resume the last Fluid look
         store.loadMisc(settings)
         sensors = getSystemService(SENSOR_SERVICE) as? SensorManager
+        worlds = getSharedPreferences("worlds", MODE_PRIVATE)
+        pSettings.load(worlds)
+        sSettings.load(worlds)
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(root)
         showHome()
@@ -74,8 +84,14 @@ class MainActivity : Activity(), SensorEventListener {
             fluidView = null; controls = null
         }
         if (screen == 2) {
+            pSettings.save(worlds)
             particleView?.onPause()
             particleView = null; particleUi = null
+        }
+        if (screen == 3) {
+            sSettings.save(worlds)
+            silkView?.onPause()
+            silkView = null; silkUi = null
         }
     }
 
@@ -89,7 +105,7 @@ class MainActivity : Activity(), SensorEventListener {
         when (i) {
             0 -> openFluid()
             1 -> openParticles()
-            else -> Toast.makeText(this, "Silk is coming next", Toast.LENGTH_SHORT).show()
+            else -> openSilk()
         }
     }
 
@@ -110,10 +126,22 @@ class MainActivity : Activity(), SensorEventListener {
         val box = FrameLayout(this)
         val pv = ParticleView(this, pSettings)
         box.addView(pv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        val ui = ParticleUi(this, pSettings, pv)
+        val ui = ParticleUi(this, pSettings, pv, worlds)
         ui.onHome = { showHome() }
         ui.attach(box)
         particleView = pv; particleUi = ui
+        show(box)
+    }
+
+    private fun openSilk() {
+        screen = 3
+        val box = FrameLayout(this)
+        val sv = SilkView(this, sSettings)
+        box.addView(sv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val ui = SilkUi(this, sSettings, sv, worlds)
+        ui.onHome = { showHome() }
+        ui.attach(box)
+        silkView = sv; silkUi = ui
         show(box)
     }
 
@@ -122,6 +150,7 @@ class MainActivity : Activity(), SensorEventListener {
         when (screen) {
             1 -> if (controls?.handleBack() != true) showHome()
             2 -> if (particleUi?.handleBack() != true) showHome()
+            3 -> if (silkUi?.handleBack() != true) showHome()
             else -> super.onBackPressed()
         }
     }
@@ -132,6 +161,7 @@ class MainActivity : Activity(), SensorEventListener {
         when (screen) {
             1 -> { fluidView?.onResume(); controls?.wake() }
             2 -> { particleView?.onResume(); particleUi?.wake() }
+            3 -> { silkView?.onResume(); silkUi?.wake() }
         }
         sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
             sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
@@ -144,6 +174,9 @@ class MainActivity : Activity(), SensorEventListener {
         sensors?.unregisterListener(this)
         fluidView?.onPause()
         particleView?.onPause()
+        silkView?.onPause()
+        pSettings.save(worlds)
+        sSettings.save(worlds)
         super.onPause()
     }
 
@@ -153,6 +186,7 @@ class MainActivity : Activity(), SensorEventListener {
             immersive()
             controls?.wake()
             particleUi?.wake()
+            silkUi?.wake()
         }
     }
 

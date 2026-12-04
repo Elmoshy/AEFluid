@@ -49,8 +49,8 @@ class HomeView(ctx: Context, private val onPick: (Int) -> Unit) : FrameLayout(ct
             intArrayOf(Color.parseColor("#00B8D4"), Color.parseColor("#2962FF"), Color.parseColor("#7C4DFF")), true, 0))
         col.addView(card(IconView.Kind.DOTS, "Particles", "Waves, fountains and gravity that follow your fingers",
             intArrayOf(Color.parseColor("#FF6D00"), Color.parseColor("#FF1744"), Color.parseColor("#D500F9")), true, 1))
-        col.addView(card(IconView.Kind.SILK, "Silk", "Mirrored ribbons of light. Coming next",
-            intArrayOf(Color.parseColor("#E040FB"), Color.parseColor("#B388FF"), Color.parseColor("#FF80AB")), false, 2))
+        col.addView(card(IconView.Kind.SILK, "Silk", "Mirrored ribbons of light that flow like silk",
+            intArrayOf(Color.parseColor("#E040FB"), Color.parseColor("#B388FF"), Color.parseColor("#FF80AB")), true, 2))
         col.addView(text("Offline. No ads. No tracking.", 12f, 0.35f).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) },
             LinearLayout.LayoutParams(MATCH, WRAP))
 

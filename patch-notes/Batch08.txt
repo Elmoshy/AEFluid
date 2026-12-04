@@ -1,0 +1,25 @@
+AEFluid Batch 08 (includes everything from Batch 07 and the Particles update)
+
+Particles
+- Kept the 5 art modes, 15 effects, symmetry and streak renderer from the latest commit.
+- Pinned factory values (ParticleDefaults): 8000 particles, size 1.0, trail 0.91, speed 1.0, power 1.0, glow 1.75,
+  mode Wave, effect Ribbon, symmetry Off, Neon palette. Physics tab has "Reset to defaults" that restores exactly these.
+- UI redesigned to match Fluid: round glass buttons (Freeze, Clear, Random, Studio), status toast, back button,
+  draggable Studio sheet with tabs Modes, Colors (palettes + Color Lab) and Physics (pill sliders).
+- Freeze now works. Settings (including custom colors) are saved and restored.
+
+Silk (new, third card on the start menu)
+- Draw with up to 5 fingers. Every stroke is copied around the center: x1 to x16 folds plus Mirror.
+- Soft glowing capsules that keep flowing, swirling and softening after you lift your finger. A wandering virtual
+  finger draws by itself when untouched.
+- Same chrome as Fluid and Particles. Tabs: Symmetry, Colors, Physics. Freeze, Clear, Random, Reset to defaults.
+
+Shared
+- New ui/WorldUi: one base class for the glass chrome (buttons, toast, sheet, Color Lab, pill sliders).
+
+Files (extract over the project root, allow replacement)
+- new: ui/WorldUi, silk/* (Settings, Shaders, Renderer, View, Ui)
+- changed: MainActivity, ui/HomeView, particles/ParticleSettings, particles/ParticleUi, particles/ParticleRenderer,
+  app/build.gradle.kts, README.md
+
+Validation: code reviewed by hand. No Gradle build and no device run were possible here.

@@ -121,6 +121,24 @@ class ParticleRenderer(private val s: ParticleSettings, private val density: Flo
         val dt = if (last == 0L) 0.016f else min((now - last) / 1e9f, 0.05f)
         last = now
         if (s.palette !== lutFor) buildLut()
+        if (s.paused) {   // frozen: keep showing the last picture
+            if (clearFlag) {
+                clearFlag = false
+                glBindFramebuffer(GL_FRAMEBUFFER, acc.fbo)
+                glViewport(0, 0, acc.w, acc.h)
+                glClearColor(0f, 0f, 0f, 0f)
+                glClear(GL_COLOR_BUFFER_BIT)
+                java.util.Arrays.fill(life, 0f)
+                gravN = -1
+            }
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            glViewport(0, 0, width, height)
+            showP.use()
+            showP.f1("glow", s.glow)
+            showP.tex("uTexture", acc, 0)
+            drawQuad()
+            return
+        }
         update(dt)
         val m = fill()
 
