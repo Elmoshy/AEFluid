@@ -1,6 +1,7 @@
 package com.elmoshy.aefluid.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,8 +11,10 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -20,6 +23,9 @@ import android.widget.TextView
 import com.elmoshy.aefluid.engine.Palette
 import com.elmoshy.aefluid.engine.Palettes
 import java.util.Locale
+
+/** One chip in the presets tab. */
+class PresetItem(val name: String, val palette: Palette)
 
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -38,7 +44,10 @@ abstract class WorldUi(protected val a: Activity) {
     protected abstract fun buildTab(i: Int): View
     protected abstract fun createButtons(): List<Btn>
     protected abstract fun bindTouch(poke: () -> Unit)
+    protected abstract fun captureTarget(): SurfaceView
     protected open fun onSheetClosed() {}
+    /** Called when a slider or color is changed by hand, so a world can drop its "active preset" highlight. */
+    protected open fun onTweak() {}
 
     private val ui = Handler(Looper.getMainLooper())
     private val tabViews = ArrayList<TextView>()
@@ -147,7 +156,7 @@ abstract class WorldUi(protected val a: Activity) {
             addView(IconView(a, IconView.Kind.DOT).apply { alpha = 0.55f }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             setOnClickListener { tap(it); if (open) closePanel() else poke() }
         }
-        root.addView(handle, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(36); rightMargin = dp(10) })
+        root.addView(handle, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(36); rightMargin = dp(58) })
 
         onHome?.let { go ->
             val homeBtn = FrameLayout(a).apply {
@@ -157,6 +166,7 @@ abstract class WorldUi(protected val a: Activity) {
             root.addView(homeBtn, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.START).apply { topMargin = dp(36); leftMargin = dp(10) })
         }
 
+        Snapshot.attachButton(a, root, captureTarget()) { flash(it) }
         buildPanel(root)
         bindTouch { poke() }   // touching the canvas always brings the buttons back
         poke()
@@ -296,7 +306,7 @@ abstract class WorldUi(protected val a: Activity) {
             orientation = LinearLayout.VERTICAL
             addView(section("Palettes"))
             addView(hRow(Palettes.ALL.map { p ->
-                chip(p.name, p.stops.toIntArray(), palette.name == p.name, { palette = p; lab = null; showTab(tab, true) })
+                chip(p.name, p.stops.toIntArray(), palette.name == p.name, { palette = p; lab = null; onTweak(); showTab(tab, true) })
             }))
             addView(section("Color Lab"))
             val preview = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, l.copyOf()).apply { cornerRadius = dp(7).toFloat() }
@@ -325,12 +335,44 @@ abstract class WorldUi(protected val a: Activity) {
                 preview.colors = l.copyOf()
                 pills.forEach { it.invalidate() }
                 palette = Palette("Custom", l.toList())
+                onTweak()
             }
             addView(slider("Hue", 0f, 359f, hsv[0], { rainbow() }, { it.toInt().toString() }) { hsv[0] = it; upd() })
             addView(slider("Saturation", 0f, 1f, hsv[1], { satColors() }) { hsv[1] = it; upd() })
             addView(slider("Brightness", 0.2f, 1f, hsv[2], { valColors() }) { hsv[2] = it; upd() })
             addView(View(a), LinearLayout.LayoutParams(MATCH, dp(10)))
         }
+    }
+
+    // ---- shared tab: presets ----
+    protected fun presetsTab(
+        builtIn: List<PresetItem>, custom: List<PresetItem>, active: String?,
+        onApply: (PresetItem) -> Unit, onDelete: (PresetItem) -> Unit, onSave: (String) -> Unit
+    ): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(section("Presets"))
+        addView(hRow(builtIn.map { p -> chip(p.name, p.palette.stops.toIntArray(), active == p.name, { onApply(p) }) }))
+        addView(section("My presets"))
+        if (custom.isEmpty()) {
+            addView(label("Nothing saved yet. Shape a look then save it below", 12f, 0.45f))
+        } else {
+            addView(hRow(custom.map { p -> chip(p.name, p.palette.stops.toIntArray(), active == p.name, { onApply(p) }, { onDelete(p) }) }))
+            addView(label("Long press a saved preset to delete it", 11f, 0.35f).apply { setPadding(0, dp(8), 0, 0) })
+        }
+        addView(primary("Save current look") { askName(builtIn, custom, onSave) },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18); bottomMargin = dp(10) })
+    }
+
+    private fun askName(builtIn: List<PresetItem>, custom: List<PresetItem>, onSave: (String) -> Unit) {
+        val input = EditText(a).apply { hint = "Preset name"; setSingleLine() }
+        AlertDialog.Builder(a).setTitle("Save preset").setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val base = input.text.toString().trim().ifEmpty { "My preset ${custom.size + 1}" }
+                var n = base
+                var k = 2
+                while ((builtIn + custom).any { it.name.equals(n, ignoreCase = true) }) { n = "$base ($k)"; k++ }
+                onSave(n)
+            }.setNegativeButton("Cancel", null).show()
     }
 
     // ---- building blocks for the worlds ----
@@ -401,6 +443,7 @@ abstract class WorldUi(protected val a: Activity) {
             onChange = { p ->
                 val v = min + (max - min) * p
                 readout.text = fmt(v)
+                onTweak()
                 change(v)
             }
         }

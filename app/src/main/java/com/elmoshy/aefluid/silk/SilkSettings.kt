@@ -22,6 +22,13 @@ class SilkSettings {
         flow = 1f; fade = 0.985f; glow = 1.6f; auto = 0.5f
     }
 
+    fun use(p: SilkPreset) {
+        palette = p.palette; folds = p.folds; mirror = p.mirror; brush = p.brush
+        intensity = p.intensity; flow = p.flow; fade = p.fade; glow = p.glow; auto = p.auto
+    }
+
+    fun toPreset(name: String) = SilkPreset(name, palette, folds, mirror, brush, intensity, flow, fade, glow, auto)
+
     fun save(sp: SharedPreferences) {
         sp.edit().putString("s_palette", palette.name).putString("s_stops", palette.stops.joinToString(","))
             .putInt("s_folds", folds).putBoolean("s_mirror", mirror)

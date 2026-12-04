@@ -10,7 +10,7 @@ import android.view.View
 
 /** Tiny hand-drawn icon set on a 24 unit grid, so the UI needs no image assets. */
 class IconView(ctx: Context, var kind: Kind) : View(ctx) {
-    enum class Kind { PAUSE, PLAY, CLEAR, DICE, TUNE, DOT, CHEVRON, BACK, WAVE, DOTS, SILK }
+    enum class Kind { PAUSE, PLAY, CLEAR, DICE, TUNE, DOT, CHEVRON, BACK, WAVE, DOTS, SILK, CAMERA }
 
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = 2f
@@ -60,6 +60,12 @@ class IconView(ctx: Context, var kind: Kind) : View(ctx) {
                 c.drawPath(Path().apply { moveTo(4f, 20f); cubicTo(3f, 8f, 20f, 16f, 20f, 4f) }, line)
                 c.drawPath(Path().apply { moveTo(9f, 21f); cubicTo(10f, 12f, 19f, 13f, 20f, 9f) }, line)
                 c.drawPath(Path().apply { moveTo(3f, 12f); cubicTo(6f, 10f, 8f, 6f, 9f, 3f) }, line)
+            }
+            Kind.CAMERA -> {
+                line.strokeWidth = 1.9f
+                c.drawRoundRect(RectF(3.5f, 7f, 20.5f, 19.5f), 3f, 3f, line)
+                c.drawLine(8.5f, 7f, 9.8f, 4.8f, line); c.drawLine(9.8f, 4.8f, 14.2f, 4.8f, line); c.drawLine(14.2f, 4.8f, 15.5f, 7f, line)
+                c.drawCircle(12f, 13.2f, 3.4f, line)
             }
             Kind.DOT -> { line.strokeWidth = 1.6f; c.drawCircle(12f, 12f, 7.5f, line); c.drawCircle(12f, 12f, 2.6f, fill) }
         }

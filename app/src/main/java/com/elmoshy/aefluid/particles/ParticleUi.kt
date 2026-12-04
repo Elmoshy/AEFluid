@@ -3,23 +3,25 @@ package com.elmoshy.aefluid.particles
 import android.app.Activity
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import com.elmoshy.aefluid.engine.Palette
 import com.elmoshy.aefluid.ui.IconView
+import com.elmoshy.aefluid.ui.PresetItem
 import com.elmoshy.aefluid.ui.WorldUi
 import kotlin.random.Random
 
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 
-/** Particles world UI: same chrome as Fluid. Tabs: Modes, Colors, Physics. */
+/** Particles world UI: same chrome as Fluid. Tabs: Presets, Modes, Colors, Physics. */
 class ParticleUi(
     a: Activity, private val s: ParticleSettings, private val view: ParticleView, private val worlds: SharedPreferences
 ) : WorldUi(a) {
 
-    override val tabNames = listOf("Modes", "Colors", "Physics")
+    override val tabNames = listOf("Presets", "Modes", "Colors", "Physics")
     override var palette: Palette
         get() = s.palette
         set(v) { s.palette = v }
@@ -34,6 +36,11 @@ class ParticleUi(
     )
     private val symmetries = listOf("Off", "Mirror", "4-Way", "Kaleido")
     private lateinit var freeze: Btn
+    private val custom = ParticlePresets.load(worlds)
+    private var active: String? = null
+
+    override fun captureTarget(): SurfaceView = view
+    override fun onTweak() { active = null }
 
     override fun bindTouch(poke: () -> Unit) { view.onUserTouch = poke }
     override fun onSheetClosed() { s.save(worlds) }
@@ -56,10 +63,31 @@ class ParticleUi(
     }
 
     override fun buildTab(i: Int): View = when (i) {
-        0 -> modesTab()
-        1 -> colorsTab()
+        0 -> presetsView()
+        1 -> modesTab()
+        2 -> colorsTab()
         else -> physicsTab()
     }
+
+    private fun presetsView(): View = presetsTab(
+        ParticlePresets.BUILT_IN.map { PresetItem(it.name, it.palette) },
+        custom.map { PresetItem(it.name, it.palette) },
+        active,
+        onApply = { item ->
+            val p = (ParticlePresets.BUILT_IN + custom).first { it.name == item.name }
+            s.use(p); active = p.name; s.save(worlds)
+            flash(p.name); refresh()
+        },
+        onDelete = { item ->
+            custom.removeAll { it.name == item.name }
+            ParticlePresets.saveCustom(worlds, custom)
+            flash("Deleted ${item.name}"); refresh()
+        },
+        onSave = { n ->
+            custom.add(s.toPreset(n)); ParticlePresets.saveCustom(worlds, custom)
+            active = n; flash("Saved $n"); refresh()
+        }
+    )
 
     private fun modesTab(): View = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -90,7 +118,7 @@ class ParticleUi(
         addView(slider("Speed", 0.3f, 2.5f, s.speed) { s.speed = it })
         addView(slider("Power", 0.3f, 2.5f, s.power) { s.power = it })
         addView(primary("Reset to defaults") {
-            s.reset(); s.save(worlds)
+            s.reset(); s.save(worlds); active = null
             flash("Defaults restored"); refresh()
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
         addView(View(a), LinearLayout.LayoutParams(MATCH, dp(10)))
@@ -109,6 +137,7 @@ class ParticleUi(
         s.glow = 1.4f + 0.9f * r.nextFloat()
         s.speed = 0.7f + 0.8f * r.nextFloat()
         s.power = 0.7f + 0.8f * r.nextFloat()
+        active = null
         flash("${modes[s.mode]}  ${effects[s.mode][s.effect]}")
         refresh()
     }
