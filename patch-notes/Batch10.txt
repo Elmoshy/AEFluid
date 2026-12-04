@@ -1,0 +1,45 @@
+AEFluid Batch 10 (includes everything from Batch 09)
+
+Particles
+- Kept the 5 art modes, 15 effects, symmetry and streak renderer from the latest commit.
+- Pinned factory values (ParticleDefaults): 8000 particles, size 1.0, trail 0.91, speed 1.0, power 1.0, glow 1.75,
+  mode Wave, effect Ribbon, symmetry Off, Neon palette. Physics tab has "Reset to defaults" that restores exactly these.
+- UI redesigned to match Fluid: round glass buttons (Freeze, Clear, Random, Studio), status toast, back button,
+  draggable Studio sheet with tabs Modes, Colors (palettes + Color Lab) and Physics (pill sliders).
+- Freeze now works. Settings (including custom colors) are saved and restored.
+
+Silk (new, third card on the start menu)
+- Draw with up to 5 fingers. Every stroke is copied around the center: x1 to x16 folds plus Mirror.
+- Soft glowing capsules that keep flowing, swirling and softening after you lift your finger. A wandering virtual
+  finger draws by itself when untouched.
+- Same chrome as Fluid and Particles. Tabs: Symmetry, Colors, Physics. Freeze, Clear, Random, Reset to defaults.
+
+Shared
+- New ui/WorldUi: one base class for the glass chrome (buttons, toast, sheet, Color Lab, pill sliders).
+
+Files (extract over the project root, allow replacement)
+- new: ui/WorldUi, silk/* (Settings, Shaders, Renderer, View, Ui)
+- changed: MainActivity, ui/HomeView, particles/ParticleSettings, particles/ParticleUi, particles/ParticleRenderer,
+  app/build.gradle.kts, README.md
+
+Validation: code reviewed by hand. No Gradle build and no device run were possible here.
+
+
+Batch 09 additions
+- Particles factory defaults pinned to: Gravity, Swarm, Neon, 9000 particles, size 1, trail 0, glow 1, speed 1.2, power 1.
+  Values saved by older builds are ignored once so these apply.
+- Presets tab in Particles (11 built in) and Silk (8 built in), same as Fluid: save the current look, long press to delete.
+- Camera button, small and translucent at the top right of Fluid, Particles and Silk. One tap saves the drawing
+  as a PNG without any buttons to Pictures/AEFluid. (The Studio dot moved to its left.)
+
+
+Batch 10: Silk rebuilt
+- Removed: Auto draw, Flow, fading and Lingering. Drawings now stay until you press Clear.
+- Smooth lines: the finger path is smoothed (Catmull-Rom) and printed as a dense row of soft round stamps with a
+  white-hot core, so lines are silky, bead free and the same at any finger speed.
+- Color cycle (0 to 2, 0 = still): the whole drawing keeps traveling through the selected palette.
+- Web: when threads come close they are joined by fine spider-web lines, also between symmetric copies.
+- Spin: the whole drawing turns (negative = other way). New strokes still land under your finger.
+- Lightning: random bolts flash out of the lines (never stored in the drawing).
+- Freeze now freezes the animation (color cycle, spin, lightning) and you can still draw.
+- Silk presets rebuilt around the new settings. Old Silk saved values are ignored once.

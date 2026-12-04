@@ -12,5 +12,5 @@ Phase 05 — three worlds (Fluid, Particles, Silk) sharing one glass UI, presets
 
 ## Build
 Push to `main`: GitHub Actions builds one release APK and uploads it as a plain `AEFluid.apk` (no zip).
-Tag `v0.6.0` to also publish it as a GitHub Release.
+Tag `v0.7.0` to also publish it as a GitHub Release.
 Local: `gradle assembleRelease` (Gradle 8.9, JDK 17).
