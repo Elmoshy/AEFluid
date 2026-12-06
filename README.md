@@ -1,57 +1,168 @@
 # ÆFluid
 
-Touch art for Android. Three worlds of living light, all on the GPU, all offline.
-تطبيق فن تفاعلي بالمس يشتغل بدون إنترنت وبدون إعلانات وبدون تتبع
+**An interactive GPU-powered art experience for Android**
 
-## The three worlds
+ÆFluid transforms touch gestures into living visual art through three real-time creative environments — Fluid, Particles, and Silk. Designed to be responsive, immersive, and completely offline.
 
-**Fluid** — a real stable-fluids simulation (velocity, pressure, vorticity, dye) driven by up to 4 fingers.
-Touch tools (Black Hole, Repel, Vortex), tilt gravity, symmetry, 8 presets, Color Lab and physics sliders.
+[![Build APK](https://github.com/Elmoshy/AEFluid/actions/workflows/build.yml/badge.svg)](https://github.com/Elmoshy/AEFluid/actions/workflows/build.yml)
+[![Latest Release](https://img.shields.io/github/v/release/Elmoshy/AEFluid)](https://github.com/Elmoshy/AEFluid/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
 
-**Particles** — up to 15000 glowing points with light trails. 5 art modes (Wave, Particle, Gravity, Linear, Lightning),
-3 effects each, symmetry and 11 presets.
+---
 
-**Silk** — smooth threads of light copied around the center (up to 16 folds plus mirror). The colors travel through
-your palette, close threads are joined by fine webs, the drawing can spin and lightning jumps out of the lines.
+## Overview
 
-Every world has the same glass interface, presets you can save, a Color Lab and a camera button that saves the
-drawing (without any buttons) to `Pictures/AEFluid`.
+ÆFluid is a touch-driven visual art application built for Android. It combines real-time graphics, interactive physics, customizable effects, and a unified interface into one lightweight experience.
 
-## Live wallpaper
+The application includes three distinct visual environments and a live wallpaper feature. All visual processing runs locally on the device.
 
-Start menu → *Live wallpaper*. Pick Fluid or Particles, optionally cap it at 30 fps to save battery, then set it.
-The wallpaper uses the look you last set inside the app.
+## Creative Environments
 
-## Privacy
+### 1. Fluid
 
-No internet permission, no ads, no analytics, no accounts. Everything stays on the device.
+An interactive fluid simulation powered by a stable-fluids engine.
 
-## Build
+- Multi-touch interaction with support for up to four fingers
+- Black Hole, Repel, and Vortex touch tools
+- Tilt-based gravity
+- Symmetry controls
+- Built-in visual presets
+- Color Lab and adjustable physics parameters
 
-Push to `main` and GitHub Actions builds `AEFluid.apk` (download it from the run's artifacts).
-Push a tag like `v1.0.0` to also publish it as a GitHub Release.
-Local build: Gradle 8.9 and JDK 17, then `gradle assembleRelease`.
+### 2. Particles
 
-### Signing (optional)
+A dynamic particle visualizer featuring up to 15,000 glowing points.
 
-Without any setup the APK is signed with the debug key, which is fine for testing. To sign with your own key,
-create one and add four repository secrets (Settings → Secrets and variables → Actions):
+- Five visual modes: Wave, Particle, Gravity, Linear, and Lightning
+- Multiple effects and visual presets
+- Light trails and symmetry controls
+- Real-time touch interaction
 
-```powershell
-keytool -genkeypair -v -keystore aefluid.jks -alias aefluid -keyalg RSA -keysize 2048 -validity 36500
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("aefluid.jks")) | Set-Clipboard
+### 3. Silk
+
+A generative drawing environment inspired by flowing threads and mirrored patterns.
+
+- Smooth light trails and symmetrical drawing
+- Up to 16 folds with mirror support
+- Animated color cycling
+- Connected thread webs
+- Spin effects and lightning details
+
+## Live Wallpaper
+
+Turn your creations into a live Android wallpaper.
+
+- Choose between Fluid and Particles
+- Reuse the visual appearance configured inside the app
+- Optional 30 FPS battery-saving limit
+
+## Additional Features
+
+- Unified interface across all three environments
+- Save and reuse custom presets
+- Built-in Color Lab
+- One-tap PNG capture
+- Captured images are saved to `Pictures/AEFluid`
+- No account or registration required
+
+## Privacy First
+
+ÆFluid is designed to work offline.
+
+- No internet permission
+- No advertisements
+- No analytics or tracking
+- No user accounts
+- Visual processing and saved creations remain on your device
+
+## Compatibility
+
+| Requirement | Minimum |
+|---|---|
+| Operating System | Android 8.0 (API 26) |
+| Graphics | OpenGL ES 3.0 |
+| Architecture | Android devices with OpenGL ES 3.0 support |
+
+## Download
+
+Get the latest APK from the [GitHub Releases](https://github.com/Elmoshy/AEFluid/releases) page.
+
+1. Open the latest release
+2. Download `AEFluid.apk`
+3. Install the APK on your Android device
+
+You may need to allow installation from your browser or file manager.
+
+## Build From Source
+
+### Requirements
+
+- JDK 17
+- Gradle 8.9
+- Android SDK with the required Android 34 platform
+
+### Build
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Elmoshy/AEFluid.git
+cd AEFluid
 ```
 
-| Secret | Value |
-| --- | --- |
-| `AEFLUID_KEYSTORE_B64` | the base64 text copied above |
-| `AEFLUID_STORE_PASSWORD` | the keystore password |
-| `AEFLUID_KEY_ALIAS` | `aefluid` |
-| `AEFLUID_KEY_PASSWORD` | the key password |
+Build the release APK:
 
-Keep a backup of `aefluid.jks` somewhere safe and never commit it.
+```bash
+gradle assembleRelease
+```
 
-## Credits and license
+The generated APK is located at:
 
-Code: MIT, see `LICENSE`. The title font Abril Fatface is licensed under the SIL Open Font License, see
-`licenses/OFL-AbrilFatface.txt`. The Particles world is inspired by the touch visualizer Triple A and Silk by Weave Silk.
+```text
+app/build/outputs/apk/release/app-release.apk
+```
+
+## Automated Builds
+
+ÆFluid uses GitHub Actions to build the release APK.
+
+- Push to `main` to trigger an automated build
+- Create and push a version tag such as `v1.0.1` to publish a GitHub Release
+- The workflow uploads `AEFluid.apk` as a build artifact and attaches it to tagged releases
+- GitHub automatically provides source-code archives for each release
+
+## Release Signing
+
+The repository supports signing release builds using a private Java Keystore.
+
+Add the following GitHub Actions repository secrets:
+
+| Secret | Description |
+|---|---|
+| `AEFLUID_KEYSTORE_B64` | Base64-encoded JKS file |
+| `AEFLUID_STORE_PASSWORD` | Keystore password |
+| `AEFLUID_KEY_ALIAS` | Key alias |
+| `AEFLUID_KEY_PASSWORD` | Key password |
+
+The signing key must remain private. Never commit your `.jks` file or signing passwords to the repository.
+
+Without signing secrets, the workflow uses the Android debug signing key for testing builds.
+
+## Open Source and License
+
+ÆFluid is released under the **MIT License**. You are free to use, study, modify, and distribute the project in accordance with the license terms.
+
+See [LICENSE](LICENSE) for details.
+
+### Third-Party Credits
+
+- **Abril Fatface** font — licensed under the SIL Open Font License
+- **Triple A** — inspiration for the Particles visual experience
+- **Weave Silk** — inspiration for the Silk visual experience
+
+Third-party license information is available in the `licenses/` directory.
+
+---
+
+**ÆFluid — Create motion. Shape light. Explore color.**
