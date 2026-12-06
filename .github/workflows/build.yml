@@ -1,0 +1,59 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      # Optional: sign with your own key. Add the four secrets described in the README. Without them the
+      # APK is signed with the debug key and still installs fine for testing.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.AEFLUID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/aefluid.jks"
+            echo "AEFLUID_KEYSTORE=$RUNNER_TEMP/aefluid.jks" >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets found, using the debug key"
+          fi
+
+      - name: Build release APK
+        env:
+          AEFLUID_STORE_PASSWORD: ${{ secrets.AEFLUID_STORE_PASSWORD }}
+          AEFLUID_KEY_ALIAS: ${{ secrets.AEFLUID_KEY_ALIAS }}
+          AEFLUID_KEY_PASSWORD: ${{ secrets.AEFLUID_KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
+
+      - name: Name the APK
+        run: cp app/build/outputs/apk/release/app-release.apk AEFluid.apk
+
+      # archive: false = the file is uploaded as-is, so you download a plain AEFluid.apk, not a ZIP.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: AEFluid.apk
+          archive: false
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: AEFluid.apk
