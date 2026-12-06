@@ -30,7 +30,7 @@ class HomeView(
 
     private fun text(t: String, size: Float, alpha: Float = 1f, serif: Boolean = false) = TextView(context).apply {
         text = t; setTextColor(Color.WHITE); textSize = size; this.alpha = alpha
-        typeface = if (serif) display else Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = if (serif) this@HomeView.display else Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
     private fun glassBg(r: Float) = LayerDrawable(arrayOf(
